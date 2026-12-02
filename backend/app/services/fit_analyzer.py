@@ -185,14 +185,19 @@ async def run_analysis(
             return
 
         content = await build_content(images, user_text)
-        outcome = await call_claude(
-            claude,
-            model=analysis.model,
-            system=prompt.system_prompt,
-            content=content,
-            temperature=cfg.temperature,
-            max_tokens=cfg.max_tokens,
-        )
+        try:
+            outcome = await call_claude(
+                claude,
+                model=analysis.model,
+                system=prompt.system_prompt,
+                content=content,
+                temperature=cfg.temperature,
+                max_tokens=cfg.max_tokens,
+            )
+        except Exception as exc:  # never leave an analysis stuck in "processing"
+            log.exception("claude call crashed")
+            await _fail(session, analysis, "internal", type(exc).__name__)
+            return
         analysis.tokens_in = outcome.tokens_in
         analysis.tokens_out = outcome.tokens_out
         analysis.latency_ms = outcome.latency_ms

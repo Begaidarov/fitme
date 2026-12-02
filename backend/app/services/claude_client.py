@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 from app.schemas.fit_result import SUBMIT_FIT_RESULT_TOOL
 
+MIN_MAX_TOKENS = 16000
+
 
 class ClaudeUnavailableError(RuntimeError):
     """Network error, overload, timeout — worth one retry."""
@@ -51,14 +53,18 @@ class AnthropicClaudeClient:
         max_tokens: int,
     ) -> ClaudeCall:
         a = self._anthropic
+        # `temperature` is no longer sent: anthropic SDK 1.x removed it and current
+        # models reject non-default sampling. Forced tool_choice ("tool"/"any") is
+        # rejected by current models too, so the system prompt asks for the tool
+        # and "auto" lets the model call it. Thinking is always on and counts
+        # against max_tokens, hence the floor.
         try:
             msg = await self._client.messages.create(
                 model=model,
                 system=system,
-                max_tokens=max_tokens,
-                temperature=temperature,
+                max_tokens=max(max_tokens, MIN_MAX_TOKENS),
                 tools=[SUBMIT_FIT_RESULT_TOOL],
-                tool_choice={"type": "tool", "name": SUBMIT_FIT_RESULT_TOOL["name"]},
+                tool_choice={"type": "auto"},
                 messages=[{"role": "user", "content": content}],
             )
         except (a.APIConnectionError, a.APITimeoutError, a.RateLimitError,
