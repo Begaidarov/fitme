@@ -1,0 +1,26 @@
+{
+  "_comment": "Шаблон тестового кейса для scripts/eval_prompt.py. Скрины кладите в ../screens/, фото в ../photos/ (фото не коммитятся).",
+  "name": "wb-dress-001",
+  "product": {
+    "source_url": "https://www.wildberries.ru/catalog/000000000/detail.aspx",
+    "size_text": "",
+    "characteristics": "Хлопок 95%, эластан 5%; прямой крой; длина миди",
+    "details": "",
+    "screens": ["screens/wb-dress-001-sizechart.jpg"]
+  },
+  "buyer": {
+    "height_cm": 168,
+    "weight_kg": 60,
+    "chest": 88,
+    "waist": 70,
+    "hips": 96,
+    "usual_size": "S/M (44)",
+    "fit_preference": "по фигуре",
+    "description": "",
+    "photos": []
+  },
+  "expected": {
+    "size": "M",
+    "acceptable": ["M", "S"]
+  }
+}

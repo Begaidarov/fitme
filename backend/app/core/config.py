@@ -1,0 +1,59 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+asyncpg://fitme:fitme@postgres:5432/fitme"
+    redis_url: str = "redis://redis:6379/0"
+
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_timeout_seconds: float = 90.0
+
+    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_ttl_hours: int = 12
+    admin_email: str = ""
+    admin_password: SecretStr = SecretStr("")
+    cookie_secure: bool = False
+
+    frontend_url: str = "http://localhost:3000"
+    trust_proxy: bool = True
+
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_local_dir: str = "/data/uploads"
+    s3_endpoint: str = ""
+    s3_bucket: str = ""
+    s3_access_key: SecretStr = SecretStr("")
+    s3_secret_key: SecretStr = SecretStr("")
+
+    max_upload_mb: int = 10
+    image_max_side: int = 1568
+
+    # USD per 1M tokens — used only for the cost estimate in the admin summary.
+    price_input_per_mtok: float = 3.0
+    price_output_per_mtok: float = 15.0
+
+    sentry_dsn: str = ""
+    log_level: str = "INFO"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, v: str) -> str:
+        # Hosting platforms (Railway, Heroku) hand out plain postgres:// URLs.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix) :]
+        return v
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.frontend_url.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

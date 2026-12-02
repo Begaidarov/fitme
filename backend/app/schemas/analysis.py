@@ -1,0 +1,117 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.fit_result import FitResult
+
+FitPreference = Literal["tight", "regular", "loose", "oversize"]
+FIT_PREFERENCE_RU: dict[str, str] = {
+    "tight": "облегающе",
+    "regular": "по фигуре",
+    "loose": "свободно",
+    "oversize": "oversize",
+}
+
+
+class Characteristics(BaseModel):
+    composition: str | None = Field(default=None, max_length=300)
+    fit: str | None = Field(default=None, max_length=300)
+    length: str | None = Field(default=None, max_length=300)
+
+    def as_text(self) -> str | None:
+        parts = [
+            f"{label}: {value.strip()}"
+            for label, value in (
+                ("Состав", self.composition),
+                ("Посадка", self.fit),
+                ("Длина", self.length),
+            )
+            if value and value.strip()
+        ]
+        return "; ".join(parts) or None
+
+
+class ProductIn(BaseModel):
+    source_url: str | None = Field(default=None, max_length=2000)
+    screen_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    size_text: str | None = Field(default=None, max_length=4000)
+    characteristics: Characteristics = Field(default_factory=Characteristics)
+    details: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("source_url", "size_text", "details")
+    @classmethod
+    def blank_to_none(cls, v: str | None) -> str | None:
+        return v.strip() or None if v is not None else None
+
+
+class BuyerIn(BaseModel):
+    height_cm: int | None = Field(default=None, ge=100, le=230)
+    weight_kg: int | None = Field(default=None, ge=30, le=250)
+    chest: int | None = Field(default=None, ge=40, le=200)
+    waist: int | None = Field(default=None, ge=40, le=200)
+    hips: int | None = Field(default=None, ge=40, le=200)
+    usual_size: str | None = Field(default=None, max_length=50)
+    fit_preference: FitPreference | None = None
+    description: str | None = Field(default=None, max_length=2000)
+    photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    consent: bool = False
+
+    @field_validator("usual_size", "description")
+    @classmethod
+    def blank_to_none(cls, v: str | None) -> str | None:
+        return v.strip() or None if v is not None else None
+
+
+class AnalysisCreate(BaseModel):
+    product: ProductIn
+    buyer: BuyerIn
+
+
+class AnalysisCreated(BaseModel):
+    id: uuid.UUID
+    status: str
+
+
+class ProductSummary(BaseModel):
+    marketplace: str | None
+    source_url: str | None
+    title: str | None
+    characteristics: str | None
+    screens_count: int
+
+
+class BuyerSummary(BaseModel):
+    height_cm: int
+    weight_kg: int
+    chest: int | None
+    waist: int | None
+    hips: int | None
+    usual_size: str | None
+    fit_preference: str | None
+
+
+class AnalysisPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: Literal["queued", "processing", "done", "failed"]
+    created_at: datetime
+    result: FitResult | None
+    error: str | None
+    feedback: Literal["up", "down"] | None
+    product: ProductSummary
+    buyer: BuyerSummary
+
+
+class FeedbackIn(BaseModel):
+    value: Literal["up", "down"]
+
+
+class PublicConfig(BaseModel):
+    max_screens: int
+    max_photos: int
+    required_fields: list[str]
+    photo_retention_days: int
+    max_upload_mb: int

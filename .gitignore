@@ -1,0 +1,40 @@
+# env
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# data
+/data/
+uploads/
+*.sqlite
+
+# tests: keep fixtures, never commit real buyer photos
+backend/tests/fixtures/photos/*
+!backend/tests/fixtures/photos/.gitkeep
+
+# os / ide
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# claude
+.claude/settings.local.json

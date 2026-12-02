@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/* Tokens: docs/design/tokens.md */
+:root {
+  --radius: 6px;
+
+  --background: #ffffff;
+  --foreground: #141414;
+  --card: #ffffff;
+  --card-foreground: #141414;
+  --popover: #ffffff;
+  --popover-foreground: #141414;
+  --primary: #c9430b;
+  --primary-foreground: #ffffff;
+  --secondary: #141414;
+  --secondary-foreground: #ffffff;
+  --muted: #eeeeea;
+  --muted-foreground: #6b6b66;
+  --accent: #f7f7f4;
+  --accent-foreground: #141414;
+  --destructive: #9a3407;
+  --border: #ecece8;
+  --input: #d9d9d4;
+  --ring: #c9430b;
+
+  --surface: #f7f7f4;
+  --body-2: #3a3a36;
+  --ghost: #f4f4f1;
+  --primary-hover: #a83808;
+  --primary-on-dark: #f08a5d;
+  --band: #2e2f2a;
+  --band-line: #55564f;
+  --band-text: #c9c9c0;
+  --footer: #232420;
+
+  --fit-perfect-bg: #e4efe6;
+  --fit-perfect-fg: #24552f;
+  --fit-tight-bg: #fbe3d7;
+  --fit-tight-fg: #9a3407;
+  --fit-loose-bg: #e1eaf6;
+  --fit-loose-fg: #234e8c;
+  --fit-unknown-bg: #eeeeea;
+  --fit-unknown-fg: #55554f;
+}
+
+@theme inline {
+  --font-sans: var(--font-jost), system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-on-dark: var(--primary-on-dark);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-body-2: var(--body-2);
+  --color-ghost: var(--ghost);
+  --color-band: var(--band);
+  --color-band-line: var(--band-line);
+  --color-band-text: var(--band-text);
+  --color-footer: var(--footer);
+  --color-fit-perfect-bg: var(--fit-perfect-bg);
+  --color-fit-perfect-fg: var(--fit-perfect-fg);
+  --color-fit-tight-bg: var(--fit-tight-bg);
+  --color-fit-tight-fg: var(--fit-tight-fg);
+  --color-fit-loose-bg: var(--fit-loose-bg);
+  --color-fit-loose-fg: var(--fit-loose-fg);
+  --color-fit-unknown-bg: var(--fit-unknown-bg);
+  --color-fit-unknown-fg: var(--fit-unknown-fg);
+
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
+  --radius-lg: 12px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::placeholder {
+    color: #8a8a85;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
