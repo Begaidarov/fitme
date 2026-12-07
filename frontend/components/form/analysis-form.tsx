@@ -87,6 +87,7 @@ export function AnalysisForm() {
   const router = useRouter();
   const { data: config = DEFAULT_CONFIG } = useQuery({ queryKey: ["config"], queryFn: api.config });
   const screens = useUploads("product_screen", config.max_screens, config.max_upload_mb);
+  const screensRequired = config.required_fields.includes("screens_or_size_text");
   const [screensError, setScreensError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const guide = useRef<HTMLDialogElement>(null);
@@ -127,7 +128,7 @@ export function AnalysisForm() {
       setFormError("Дождитесь окончания загрузки файлов");
       return;
     }
-    if (config.required_fields.includes("screens_or_size_text") && !screens.ids.length) {
+    if (screensRequired && !screens.ids.length) {
       setScreensError("Добавьте скрин размерной сетки");
       document.getElementById("product")?.scrollIntoView({ behavior: "smooth" });
       return;
@@ -203,12 +204,12 @@ export function AnalysisForm() {
               Лучше всего работает скрин размерной сетки из карточки товара. Отзывы про маломерку
               тоже пригодятся.
             </p>
-            <div className="mt-2 hidden items-start gap-2.5 rounded-lg bg-ghost px-4 py-3.5 md:flex">
-              <Info className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden="true" />
-              <span className="text-sm leading-normal">
-                Нужен хотя бы один скрин.
-              </span>
-            </div>
+            {screensRequired && (
+              <div className="mt-2 hidden items-start gap-2.5 rounded-lg bg-ghost px-4 py-3.5 md:flex">
+                <Info className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden="true" />
+                <span className="text-sm leading-normal">Нужен хотя бы один скрин.</span>
+              </div>
+            )}
           </div>
 
           <div className="flex min-w-0 flex-col gap-6 md:flex-[999_1_640px] md:gap-7">
@@ -229,7 +230,7 @@ export function AnalysisForm() {
               <span id="screens-label" className="mb-2 block text-[13px] font-semibold">
                 Скрины товара{" "}
                 <span className="font-normal text-muted-foreground">
-                  — до {config.max_screens}: сетка, карточка, отзывы
+                  — {screensRequired ? "" : "необязательно, "}до {config.max_screens}: сетка, карточка, отзывы
                 </span>
               </span>
               <UploadGrid

@@ -17,7 +17,7 @@ const MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
 const REQUIRED = [
   ["height", "Рост"],
   ["weight", "Вес"],
-  ["screens_or_size_text", "Скрин или текст размеров"],
+  ["screens_or_size_text", "Скрин товара"],
   ["measurements", "Хотя бы один обхват"],
 ] as const;
 
