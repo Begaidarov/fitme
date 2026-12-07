@@ -12,11 +12,14 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import get_settings
 from app.models import Analysis, Upload, utcnow
 from app.schemas.analysis import FIT_PREFERENCE_RU
 from app.schemas.fit_result import FitResult, render_result_text
+from app.services import product_page
 from app.services.cache import set_cached
 from app.services.claude_client import ClaudeClient, ClaudeRequestError, ClaudeUnavailableError
+from app.services.images import process_image
 from app.services.prompts import PromptTemplateError, get_check_settings, render_user_template
 from app.services.storage import Storage
 
@@ -148,6 +151,25 @@ async def load_images(
     return out
 
 
+async def page_photos(page: product_page.ProductPage) -> list[tuple[str, bytes, str]]:
+    """Photos from the product page, normalised like uploads. Best-effort."""
+    out: list[tuple[str, bytes, str]] = []
+    try:
+        raws = await product_page.download_photos(page)
+    except Exception:
+        log.warning("product photos download failed")
+        return out
+    max_side = get_settings().image_max_side
+    for n, raw in enumerate(raws, start=1):
+        try:
+            img = process_image(raw, max_side=max_side)
+        except Exception as exc:  # ImageError or a broken file: skip it
+            log.warning("product photo skipped", extra={"data": {"error": type(exc).__name__}})
+            continue
+        out.append((f"Фото со страницы товара {n}", img.data, img.mime))
+    return out
+
+
 async def run_analysis(
     maker: async_sessionmaker[AsyncSession],
     analysis_id: uuid.UUID,
@@ -184,6 +206,13 @@ async def run_analysis(
             await _fail(session, analysis, "internal", type(exc).__name__)
             return
 
+        page = await product_page.fetch(analysis.product.source_url)
+        if page is not None:
+            user_text = f"{page.as_prompt_block()}\n\n{user_text}"
+            images += await page_photos(page)
+            if page.title and not analysis.product.title:
+                analysis.product.title = page.title[:300]
+
         content = await build_content(images, user_text)
         try:
             outcome = await call_claude(
@@ -215,8 +244,14 @@ async def run_analysis(
         await session.commit()
         log.info(
             "analysis done",
-            extra={"data": {"analysis_id": str(analysis.id), "latency_ms": outcome.latency_ms,
-                            "tokens_in": outcome.tokens_in, "tokens_out": outcome.tokens_out}},
+            extra={
+                "data": {
+                    "analysis_id": str(analysis.id),
+                    "latency_ms": outcome.latency_ms,
+                    "tokens_in": outcome.tokens_in,
+                    "tokens_out": outcome.tokens_out,
+                }
+            },
         )
         try:
             await set_cached(redis, analysis.input_hash, result_json, cfg.cache_ttl_seconds)

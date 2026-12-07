@@ -22,6 +22,7 @@ dependencies = [
     "python-multipart>=0.0.18",
     "sentry-sdk[fastapi]>=2.19",
     "boto3>=1.35",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]

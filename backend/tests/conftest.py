@@ -73,6 +73,17 @@ def png_bytes(size: tuple[int, int] = (400, 300), color: str = "red") -> bytes:
     return buf.getvalue()
 
 
+@pytest.fixture(autouse=True)
+def no_product_page_network(monkeypatch) -> None:
+    """Tests never fetch real marketplace pages; individual tests patch fetch."""
+    from app.services import product_page
+
+    async def _none(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(product_page, "fetch", _none)
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
