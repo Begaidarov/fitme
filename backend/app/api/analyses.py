@@ -93,7 +93,13 @@ async def create_analysis(
         product_in.source_url or product_in.screen_ids or product_in.size_text
     ):
         raise _validation_error("product.source_url", "Вставьте ссылку на товар или добавьте скрин")
-    if "measurements" in required and not (buyer_in.chest or buyer_in.waist or buyer_in.hips):
+    if "measurements" in required and not (
+        buyer_in.chest
+        or buyer_in.waist
+        or buyer_in.hips
+        or buyer_in.shoulders
+        or buyer_in.sleeve_length
+    ):
         raise _validation_error("buyer.chest", "Укажите хотя бы один обхват")
     if len(product_in.screen_ids) > cfg.max_screens:
         raise _validation_error("product.screen_ids", f"Не больше {cfg.max_screens} скринов")
@@ -147,6 +153,8 @@ async def create_analysis(
         chest=buyer_in.chest,
         waist=buyer_in.waist,
         hips=buyer_in.hips,
+        shoulders=buyer_in.shoulders,
+        sleeve_length=buyer_in.sleeve_length,
         usual_size=buyer_in.usual_size,
         fit_preference=buyer_in.fit_preference,
         description=buyer_in.description,
@@ -218,6 +226,8 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             chest=a.buyer_input.chest,
             waist=a.buyer_input.waist,
             hips=a.buyer_input.hips,
+            shoulders=a.buyer_input.shoulders,
+            sleeve_length=a.buyer_input.sleeve_length,
             usual_size=a.buyer_input.usual_size,
             fit_preference=a.buyer_input.fit_preference,
         ),

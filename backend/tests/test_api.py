@@ -62,6 +62,26 @@ async def test_requires_link_or_screen(client) -> None:
     assert "ссылку" in r.text
 
 
+async def test_shoulders_saved_and_validated(client) -> None:
+    product = {"source_url": "https://kaspi.kz/shop/p/x-12345678/"}
+    bad = await client.post(
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "shoulders": 10}}
+    )
+    assert bad.status_code == 422
+    bad_sleeve = await client.post(
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "sleeve_length": 5}}
+    )
+    assert bad_sleeve.status_code == 422
+    r = await client.post(
+        "/api/analyses",
+        json={"product": product, "buyer": {**BUYER, "shoulders": 42, "sleeve_length": 61}},
+    )
+    assert r.status_code == 201, r.text
+    data = (await client.get(f"/api/analyses/{r.json()['id']}")).json()
+    assert data["buyer"]["shoulders"] == 42
+    assert data["buyer"]["sleeve_length"] == 61
+
+
 async def test_link_without_screen_is_enough(client) -> None:
     r = await client.post(
         "/api/analyses",

@@ -57,6 +57,8 @@ export interface AnalysisCreate {
     chest?: number | null;
     waist?: number | null;
     hips?: number | null;
+    shoulders?: number | null;
+    sleeve_length?: number | null;
     usual_size?: string | null;
     fit_preference?: FitPreference | null;
     description?: string | null;
@@ -85,6 +87,8 @@ export interface AnalysisPublic {
     chest: number | null;
     waist: number | null;
     hips: number | null;
+    shoulders?: number | null;
+    sleeve_length?: number | null;
     usual_size: string | null;
     fit_preference: FitPreference | null;
   };

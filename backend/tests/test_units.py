@@ -44,11 +44,13 @@ def test_seed_prompt_renders() -> None:
         {"source_url": None, "size_text": "M 92", "characteristics": None, "details": None,
          "screens_count": 1},
         {"height_cm": 168, "weight_kg": 60, "chest": 88, "waist": None, "hips": 96,
-         "usual_size": None, "fit_preference": "по фигуре", "description": None,
-         "photos_count": 0},
+         "shoulders": 41, "sleeve_length": 60, "usual_size": None, "fit_preference": "по фигуре",
+         "description": None, "photos_count": 0},
     )
     assert "Рост: 168 см" in text
     assert "талия —" in text
+    assert "ширина плеч 41" in text
+    assert "длина рукава 60" in text
 
 
 def test_template_syntax_error() -> None:

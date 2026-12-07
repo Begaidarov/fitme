@@ -35,7 +35,7 @@
 
 ПОКУПАТЕЛЬ
 Рост: {{ buyer.height_cm }} см, вес: {{ buyer.weight_kg }} кг
-Обхваты: грудь {{ buyer.chest or "—" }}, талия {{ buyer.waist or "—" }}, бёдра {{ buyer.hips or "—" }}
+Обхваты: грудь {{ buyer.chest or "—" }}, талия {{ buyer.waist or "—" }}, бёдра {{ buyer.hips or "—" }}, ширина плеч {{ buyer.shoulders or "—" }}, длина рукава {{ buyer.sleeve_length or "—" }}
 Обычно носит: {{ buyer.usual_size or "—" }}
 Желаемая посадка: {{ buyer.fit_preference or "—" }}
 Особенности и пожелания: {{ buyer.description or "—" }}
@@ -45,7 +45,7 @@
 Доступные переменные: `product.source_url`, `product.size_text`,
 `product.characteristics`, `product.details`, `product.screens_count`,
 `buyer.height_cm`, `buyer.weight_kg`, `buyer.chest`, `buyer.waist`,
-`buyer.hips`, `buyer.usual_size`, `buyer.fit_preference`,
+`buyer.hips`, `buyer.shoulders`, `buyer.sleeve_length`, `buyer.usual_size`, `buyer.fit_preference`,
 `buyer.description`, `buyer.photos_count`.
 
 ## tool: submit_fit_result

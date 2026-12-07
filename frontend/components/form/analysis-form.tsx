@@ -49,6 +49,8 @@ const schema = z.object({
   chest: intField("Грудь", 40, 200),
   waist: intField("Талия", 40, 200),
   hips: intField("Бёдра", 40, 200),
+  shoulders: intField("Плечи", 25, 80),
+  sleeve_length: intField("Длина рукава", 30, 100),
   usual_size: z.string().max(50),
   fit_preference: z.enum(["", "tight", "regular", "loose", "oversize"]),
   description: z.string().max(2000),
@@ -63,6 +65,8 @@ const EMPTY: FormValues = {
   chest: "",
   waist: "",
   hips: "",
+  shoulders: "",
+  sleeve_length: "",
   usual_size: "",
   fit_preference: "regular",
   description: "",
@@ -76,6 +80,8 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "buyer.chest": "chest",
   "buyer.waist": "waist",
   "buyer.hips": "hips",
+  "buyer.shoulders": "shoulders",
+  "buyer.sleeve_length": "sleeve_length",
   "buyer.usual_size": "usual_size",
   "buyer.description": "description",
 };
@@ -134,7 +140,7 @@ export function AnalysisForm() {
       setFocus("source_url");
       return;
     }
-    if (config.required_fields.includes("measurements") && !values.chest && !values.waist && !values.hips) {
+    if (config.required_fields.includes("measurements") && !values.chest && !values.waist && !values.hips && !values.shoulders && !values.sleeve_length) {
       setError("chest", { message: "Укажите хотя бы один обхват" });
       setFocus("chest");
       return;
@@ -154,6 +160,8 @@ export function AnalysisForm() {
         chest: toInt(values.chest),
         waist: toInt(values.waist),
         hips: toInt(values.hips),
+        shoulders: toInt(values.shoulders),
+        sleeve_length: toInt(values.sleeve_length),
         usual_size: orNull(values.usual_size),
         fit_preference: (values.fit_preference || null) as FitPreference | null,
         description: orNull(values.description),
@@ -302,13 +310,15 @@ export function AnalysisForm() {
             </div>
 
             <fieldset>
-              <legend className="mb-2 block text-[13px] font-semibold">Обхваты, см</legend>
-              <div className="grid grid-cols-3 gap-2 md:gap-3">
+              <legend className="mb-2 block text-[13px] font-semibold">Мерки, см</legend>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-5 md:gap-3">
                 {(
                   [
                     ["chest", "Грудь"],
                     ["waist", "Талия"],
                     ["hips", "Бёдра"],
+                    ["shoulders", "Плечи"],
+                    ["sleeve_length", "Длина рукава"],
                   ] as const
                 ).map(([name, label]) => (
                   <div key={name}>
@@ -325,7 +335,11 @@ export function AnalysisForm() {
                   </div>
                 ))}
               </div>
-              <FieldError message={err("chest") ?? err("waist") ?? err("hips")} />
+              <FieldError
+                message={
+                  err("chest") ?? err("waist") ?? err("hips") ?? err("shoulders") ?? err("sleeve_length")
+                }
+              />
               <button
                 type="button"
                 onClick={() => guide.current?.showModal()}

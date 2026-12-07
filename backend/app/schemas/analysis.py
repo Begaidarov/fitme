@@ -52,6 +52,8 @@ class BuyerIn(BaseModel):
     chest: int | None = Field(default=None, ge=40, le=200)
     waist: int | None = Field(default=None, ge=40, le=200)
     hips: int | None = Field(default=None, ge=40, le=200)
+    shoulders: int | None = Field(default=None, ge=25, le=80)  # shoulder width, cm
+    sleeve_length: int | None = Field(default=None, ge=30, le=100)  # shoulder to wrist, cm
     usual_size: str | None = Field(default=None, max_length=50)
     fit_preference: FitPreference | None = None
     description: str | None = Field(default=None, max_length=2000)
@@ -88,6 +90,8 @@ class BuyerSummary(BaseModel):
     chest: int | None
     waist: int | None
     hips: int | None
+    shoulders: int | None = None
+    sleeve_length: int | None = None
     usual_size: str | None
     fit_preference: str | None
 

@@ -62,6 +62,8 @@ class BuyerInput(Base):
     chest: Mapped[int | None] = mapped_column(Integer)
     waist: Mapped[int | None] = mapped_column(Integer)
     hips: Mapped[int | None] = mapped_column(Integer)
+    shoulders: Mapped[int | None] = mapped_column(Integer)  # shoulder width, cm
+    sleeve_length: Mapped[int | None] = mapped_column(Integer)  # shoulder to wrist, cm
     usual_size: Mapped[str | None] = mapped_column(String(64))
     fit_preference: Mapped[str | None] = mapped_column(String(16))
     description: Mapped[str | None] = mapped_column(Text)

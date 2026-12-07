@@ -59,7 +59,7 @@ MVP: только веб-версия. Кабинет продавца, видж
 | Таблица | Ключевые поля |
 | --- | --- |
 | products | source_url, marketplace, title, size_text, size_chart (jsonb), characteristics, details, screen_ids |
-| buyer_inputs | height_cm, weight_kg, chest, waist, hips, usual_size, fit_preference, description, photo_ids, consent_at |
+| buyer_inputs | height_cm, weight_kg, chest, waist, hips, shoulders, sleeve_length, usual_size, fit_preference, description, photo_ids, consent_at |
 | uploads | kind (product_screen / buyer_photo), path, mime, size, sha256, expires_at |
 | analyses | product_id, buyer_input_id, prompt_version_id, model, status (queued/processing/done/failed), result_json, result_text, tokens_in, tokens_out, latency_ms, feedback, error |
 | prompt_templates | key, version, system_prompt, user_template, is_active, comment, created_by |

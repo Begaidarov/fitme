@@ -61,6 +61,8 @@ def template_context(analysis_like: Any) -> tuple[dict[str, Any], dict[str, Any]
         "chest": buyer.chest,
         "waist": buyer.waist,
         "hips": buyer.hips,
+        "shoulders": getattr(buyer, "shoulders", None),
+        "sleeve_length": getattr(buyer, "sleeve_length", None),
         "usual_size": buyer.usual_size,
         "fit_preference": FIT_PREFERENCE_RU.get(buyer.fit_preference or "", buyer.fit_preference),
         "description": buyer.description,

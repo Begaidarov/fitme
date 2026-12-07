@@ -23,6 +23,8 @@ const VARIABLES = [
   "buyer.chest",
   "buyer.waist",
   "buyer.hips",
+  "buyer.shoulders",
+  "buyer.sleeve_length",
   "buyer.usual_size",
   "buyer.fit_preference",
   "buyer.description",
