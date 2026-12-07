@@ -8,8 +8,8 @@ export default function HomePage() {
       <SiteHeader />
       <main className="overflow-hidden">
         <Hero />
-        <AnalysisForm />
         <HowItWorks />
+        <AnalysisForm />
       </main>
       <SiteFooter />
     </>

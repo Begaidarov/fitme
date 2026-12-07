@@ -195,7 +195,7 @@ export function AnalysisForm() {
         </GhostWord>
         <div className="relative mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 md:flex-row md:flex-wrap md:gap-14 md:px-8 md:py-24">
           <div className="flex min-w-0 flex-col gap-2 md:flex-[1_1_300px] md:gap-4">
-            <span className="text-[13px] font-semibold text-primary md:text-sm">01 / 02</span>
+            <span className="text-[13px] font-semibold text-primary md:text-sm">Шаг 1 из 3</span>
             <h2 className="text-[26px] font-extrabold uppercase leading-[1.1] tracking-[-0.02em] md:text-[40px]">
               Что за вещь
             </h2>
@@ -258,7 +258,7 @@ export function AnalysisForm() {
         </GhostWord>
         <div className="relative mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 md:flex-row md:flex-wrap md:gap-14 md:px-8 md:py-24">
           <div className="flex min-w-0 flex-col gap-2 md:flex-[1_1_300px] md:gap-4 md:pt-[120px]">
-            <span className="text-[13px] font-semibold text-primary md:text-sm">02 / 02</span>
+            <span className="text-[13px] font-semibold text-primary md:text-sm">Шаг 2 из 3</span>
             <h2 className="text-[26px] font-extrabold uppercase leading-[1.1] tracking-[-0.02em] md:text-[40px]">
               Ваши параметры
             </h2>
