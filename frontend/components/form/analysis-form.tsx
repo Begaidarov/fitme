@@ -45,11 +45,6 @@ const schema = z.object({
     .trim()
     .max(2000)
     .refine((v) => v === "" || /^https?:\/\/\S+$/i.test(v), "Ссылка должна начинаться с http"),
-  size_text: z.string().max(4000, "Слишком длинный текст"),
-  composition: z.string().max(300),
-  fit: z.string().max(300),
-  length: z.string().max(300),
-  details: z.string().max(2000),
   height_cm: intField("Рост", 100, 230).refine((v) => v !== "", "Укажите рост"),
   weight_kg: intField("Вес", 30, 250).refine((v) => v !== "", "Укажите вес"),
   chest: intField("Грудь", 40, 200),
@@ -65,11 +60,6 @@ type FormValues = z.infer<typeof schema>;
 
 const EMPTY: FormValues = {
   source_url: "",
-  size_text: "",
-  composition: "",
-  fit: "",
-  length: "",
-  details: "",
   height_cm: "",
   weight_kg: "",
   chest: "",
@@ -83,9 +73,7 @@ const EMPTY: FormValues = {
 
 const FIELD_MAP: Record<string, keyof FormValues | "screens" | "photos"> = {
   "product.source_url": "source_url",
-  "product.size_text": "size_text",
   "product.screen_ids": "screens",
-  "product.details": "details",
   "buyer.height_cm": "height_cm",
   "buyer.weight_kg": "weight_kg",
   "buyer.chest": "chest",
@@ -133,11 +121,10 @@ export function AnalysisForm() {
   }, [reset]);
 
   const fitPreference = watch("fit_preference");
-  const sizeText = watch("size_text");
 
   useEffect(() => {
-    if (screens.items.length || sizeText.trim()) setScreensError(undefined);
-  }, [screens.items.length, sizeText]);
+    if (screens.items.length) setScreensError(undefined);
+  }, [screens.items.length]);
 
   const onSubmit = async (values: FormValues) => {
     setFormError(undefined);
@@ -148,8 +135,8 @@ export function AnalysisForm() {
       setFormError("Дождитесь окончания загрузки файлов");
       return;
     }
-    if (config.required_fields.includes("screens_or_size_text") && !screens.ids.length && !values.size_text.trim()) {
-      setScreensError("Добавьте скрин размерной сетки или впишите размеры");
+    if (config.required_fields.includes("screens_or_size_text") && !screens.ids.length) {
+      setScreensError("Добавьте скрин размерной сетки");
       document.getElementById("product")?.scrollIntoView({ behavior: "smooth" });
       return;
     }
@@ -167,13 +154,9 @@ export function AnalysisForm() {
       product: {
         source_url: orNull(values.source_url),
         screen_ids: screens.ids,
-        size_text: orNull(values.size_text),
-        characteristics: {
-          composition: orNull(values.composition),
-          fit: orNull(values.fit),
-          length: orNull(values.length),
-        },
-        details: orNull(values.details),
+        size_text: null,
+        characteristics: {},
+        details: null,
       },
       buyer: {
         height_cm: Number(values.height_cm),
@@ -238,7 +221,7 @@ export function AnalysisForm() {
             <div className="mt-2 hidden items-start gap-2.5 rounded-lg bg-ghost px-4 py-3.5 md:flex">
               <Info className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden="true" />
               <span className="text-sm leading-normal">
-                Нужен хотя бы один скрин или текст с размерами.
+                Нужен хотя бы один скрин.
               </span>
             </div>
           </div>
@@ -279,49 +262,6 @@ export function AnalysisForm() {
               <FieldError message={screensError} />
             </div>
 
-            <div>
-              <Label htmlFor="size_text">Размеры текстом</Label>
-              <Textarea
-                id="size_text"
-                placeholder="Например: S — грудь 86, талия 68; M — грудь 90, талия 72…"
-                {...register("size_text")}
-              />
-              <FieldError message={err("size_text")} />
-            </div>
-
-            <fieldset>
-              <legend className="mb-2 block text-[13px] font-semibold">Характеристики</legend>
-              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-                <div className="col-span-2 md:col-span-1">
-                  <label htmlFor="composition" className="mb-1.5 block text-xs text-muted-foreground">
-                    Состав
-                  </label>
-                  <Input id="composition" placeholder="Хлопок 95%, эластан 5%" {...register("composition")} />
-                </div>
-                <div>
-                  <label htmlFor="fit" className="mb-1.5 block text-xs text-muted-foreground">
-                    Посадка
-                  </label>
-                  <Input id="fit" placeholder="Прямой крой" {...register("fit")} />
-                </div>
-                <div>
-                  <label htmlFor="length" className="mb-1.5 block text-xs text-muted-foreground">
-                    Длина
-                  </label>
-                  <Input id="length" placeholder="Миди, 104 см" {...register("length")} />
-                </div>
-              </div>
-            </fieldset>
-
-            <div>
-              <Label htmlFor="details">Детали</Label>
-              <Textarea
-                id="details"
-                className="min-h-20"
-                placeholder="Модель на фото ростом 175 см в размере S, ткань не тянется…"
-                {...register("details")}
-              />
-            </div>
           </div>
         </div>
       </section>
