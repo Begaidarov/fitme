@@ -68,6 +68,10 @@ async def test_shoulders_saved_and_validated(client) -> None:
         "/api/analyses", json={"product": product, "buyer": {**BUYER, "shoulders": 10}}
     )
     assert bad.status_code == 422
+    girth = await client.post(  # shoulder girth entered instead of width
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "shoulders": 80}}
+    )
+    assert girth.status_code == 422
     bad_sleeve = await client.post(
         "/api/analyses", json={"product": product, "buyer": {**BUYER, "sleeve_length": 5}}
     )

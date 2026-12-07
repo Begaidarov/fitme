@@ -49,7 +49,7 @@ const schema = z.object({
   chest: intField("Грудь", 40, 200),
   waist: intField("Талия", 40, 200),
   hips: intField("Бёдра", 40, 200),
-  shoulders: intField("Плечи", 25, 80),
+  shoulders: intField("Ширина плеч", 28, 60),
   sleeve_length: intField("Длина рукава", 30, 100),
   usual_size: z.string().max(50),
   fit_preference: z.enum(["", "tight", "regular", "loose", "oversize"]),
@@ -317,7 +317,7 @@ export function AnalysisForm() {
                     ["chest", "Грудь"],
                     ["waist", "Талия"],
                     ["hips", "Бёдра"],
-                    ["shoulders", "Плечи"],
+                    ["shoulders", "Ширина плеч"],
                     ["sleeve_length", "Длина рукава"],
                   ] as const
                 ).map(([name, label]) => (

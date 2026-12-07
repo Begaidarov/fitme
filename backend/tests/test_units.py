@@ -40,6 +40,7 @@ def test_seed_prompt_renders() -> None:
     system_prompt, user_template = load_seed()
     assert "submit_fit_result" in system_prompt
     assert "Рост и вес учитывай всегда" in system_prompt
+    assert "«У товара нет: …»" in system_prompt
     text = render_user_template(
         user_template,
         {"source_url": None, "size_text": "M 92", "characteristics": None, "details": None,

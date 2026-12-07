@@ -108,7 +108,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
   const chips = [
     `${b.height_cm} см · ${b.weight_kg} кг`,
     b.chest || b.waist || b.hips ? `${b.chest ?? "—"} / ${b.waist ?? "—"} / ${b.hips ?? "—"}` : null,
-    b.shoulders ? `Плечи ${b.shoulders}` : null,
+    b.shoulders ? `Ширина плеч ${b.shoulders}` : null,
     b.sleeve_length ? `Рукав ${b.sleeve_length}` : null,
     [b.usual_size && `Обычно ${b.usual_size}`, b.fit_preference && FIT_PREFERENCE_LABEL[b.fit_preference]]
       .filter(Boolean)

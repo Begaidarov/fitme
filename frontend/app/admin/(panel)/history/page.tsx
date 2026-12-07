@@ -314,7 +314,7 @@ function requestText(product: Record<string, unknown>, buyer: Record<string, unk
     "",
     `Покупатель: ${v(buyer.height_cm)} см · ${v(buyer.weight_kg)} кг`,
     `Обхваты: ${v(buyer.chest)} / ${v(buyer.waist)} / ${v(buyer.hips)}`,
-    `Плечи: ${v(buyer.shoulders)}`,
+    `Ширина плеч: ${v(buyer.shoulders)}`,
     `Длина рукава: ${v(buyer.sleeve_length)}`,
     `Обычно: ${v(buyer.usual_size)} · посадка: ${v(buyer.fit_preference)}`,
     buyer.description ? `Пожелания: ${String(buyer.description)}` : null,
