@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, Info, Loader2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -53,7 +52,6 @@ const schema = z.object({
   usual_size: z.string().max(50),
   fit_preference: z.enum(["", "tight", "regular", "loose", "oversize"]),
   description: z.string().max(2000),
-  consent: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -68,10 +66,9 @@ const EMPTY: FormValues = {
   usual_size: "",
   fit_preference: "regular",
   description: "",
-  consent: false,
 };
 
-const FIELD_MAP: Record<string, keyof FormValues | "screens" | "photos"> = {
+const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "product.source_url": "source_url",
   "product.screen_ids": "screens",
   "buyer.height_cm": "height_cm",
@@ -81,8 +78,6 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens" | "photos"> = {
   "buyer.hips": "hips",
   "buyer.usual_size": "usual_size",
   "buyer.description": "description",
-  "buyer.photo_ids": "photos",
-  "buyer.consent": "consent",
 };
 
 const toInt = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -92,9 +87,7 @@ export function AnalysisForm() {
   const router = useRouter();
   const { data: config = DEFAULT_CONFIG } = useQuery({ queryKey: ["config"], queryFn: api.config });
   const screens = useUploads("product_screen", config.max_screens, config.max_upload_mb);
-  const photos = useUploads("buyer_photo", config.max_photos, config.max_upload_mb);
   const [screensError, setScreensError] = useState<string>();
-  const [photosError, setPhotosError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const guide = useRef<HTMLDialogElement>(null);
 
@@ -114,7 +107,7 @@ export function AnalysisForm() {
     if (window.location.hash !== "#product") return;
     try {
       const saved = sessionStorage.getItem(DRAFT_KEY);
-      if (saved) reset({ ...EMPTY, ...(JSON.parse(saved) as Partial<FormValues>), consent: false });
+      if (saved) reset({ ...EMPTY, ...(JSON.parse(saved) as Partial<FormValues>) });
     } catch {
       /* storage unavailable */
     }
@@ -129,9 +122,8 @@ export function AnalysisForm() {
   const onSubmit = async (values: FormValues) => {
     setFormError(undefined);
     setScreensError(undefined);
-    setPhotosError(undefined);
 
-    if (screens.busy || photos.busy) {
+    if (screens.busy) {
       setFormError("Дождитесь окончания загрузки файлов");
       return;
     }
@@ -143,10 +135,6 @@ export function AnalysisForm() {
     if (config.required_fields.includes("measurements") && !values.chest && !values.waist && !values.hips) {
       setError("chest", { message: "Укажите хотя бы один обхват" });
       setFocus("chest");
-      return;
-    }
-    if (photos.ids.length && !values.consent) {
-      setError("consent", { message: "Нужно согласие на обработку фото" });
       return;
     }
 
@@ -167,17 +155,15 @@ export function AnalysisForm() {
         usual_size: orNull(values.usual_size),
         fit_preference: (values.fit_preference || null) as FitPreference | null,
         description: orNull(values.description),
-        photo_ids: photos.ids,
-        consent: values.consent,
+        photo_ids: [],
+        consent: false,
       },
     };
 
     try {
       const created = await api.createAnalysis(body);
       try {
-        const { consent: _consent, ...draft } = values;
-        void _consent;
-        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(values));
       } catch {
         /* ignore */
       }
@@ -188,7 +174,6 @@ export function AnalysisForm() {
         for (const [path, msg] of Object.entries(err.fieldErrors)) {
           const field = FIELD_MAP[path];
           if (field === "screens") setScreensError(msg);
-          else if (field === "photos") setPhotosError(msg);
           else if (field) setError(field, { message: msg });
           mapped ||= Boolean(field);
         }
@@ -278,38 +263,11 @@ export function AnalysisForm() {
               Ваши параметры
             </h2>
             <p className="text-sm leading-relaxed text-body-2 md:text-base">
-              Рост и вес обязательны. С обхватами рекомендация точнее. Фото помогает оценить силуэт —
-              сантиметры по нему не считаются.
+              Рост и вес обязательны. С обхватами рекомендация точнее.
             </p>
           </div>
 
           <div className="flex min-w-0 flex-col gap-6 md:flex-[999_1_640px] md:gap-7 md:rounded-lg md:bg-white md:p-10">
-            {config.max_photos > 0 && (
-              <div>
-                <span id="photos-label" className="mb-2 block text-[13px] font-semibold">
-                  Ваши фото{" "}
-                  <span className="font-normal text-muted-foreground">
-                    — необязательно, 1–{config.max_photos} в полный рост
-                  </span>
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <UploadGrid
-                    variant="photos"
-                    labelId="photos-label"
-                    items={photos.items}
-                    max={config.max_photos}
-                    onAdd={photos.add}
-                    onRemove={photos.remove}
-                  />
-                  <p className="flex-[1_1_200px] text-xs leading-normal text-muted-foreground md:text-[13px]">
-                    Фото видим только мы и ИИ. Удаляются автоматически через{" "}
-                    {config.photo_retention_days} дн.
-                  </p>
-                </div>
-                <FieldError message={photosError} />
-              </div>
-            )}
-
             <div className="grid grid-cols-2 gap-2.5 md:gap-4">
               <div>
                 <Label htmlFor="height_cm">
@@ -414,25 +372,6 @@ export function AnalysisForm() {
                 placeholder="Широкие плечи, длинные руки, не люблю короткие рукава…"
                 {...register("description")}
               />
-            </div>
-
-            <div>
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-5 shrink-0 accent-primary"
-                  aria-invalid={Boolean(err("consent"))}
-                  {...register("consent")}
-                />
-                <span className="text-[13px] leading-normal md:text-sm">
-                  Согласен(на) на обработку фото для подбора размера по{" "}
-                  <Link href="/privacy" target="_blank" className="text-primary underline">
-                    политике конфиденциальности
-                  </Link>
-                  . Обязательно, если загружаете фото.
-                </span>
-              </label>
-              <FieldError message={err("consent")} />
             </div>
 
             <div className="flex flex-col gap-3 border-border pt-2 md:flex-row md:flex-wrap md:items-center md:gap-5 md:border-t md:pt-7">
