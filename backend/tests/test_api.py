@@ -56,10 +56,18 @@ async def test_buyer_photo_gets_expiry(client, maker) -> None:
         assert u.expires_at is not None
 
 
-async def test_requires_screen_or_size_text(client) -> None:
+async def test_requires_link_or_screen(client) -> None:
     r = await client.post("/api/analyses", json={"product": {}, "buyer": BUYER})
     assert r.status_code == 422
-    assert "скрин" in r.text
+    assert "ссылку" in r.text
+
+
+async def test_link_without_screen_is_enough(client) -> None:
+    r = await client.post(
+        "/api/analyses",
+        json={"product": {"source_url": "https://kaspi.kz/shop/p/x-1/"}, "buyer": BUYER},
+    )
+    assert r.status_code == 201
 
 
 async def test_photo_requires_consent(client) -> None:

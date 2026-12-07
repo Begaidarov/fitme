@@ -88,10 +88,11 @@ async def create_analysis(
     if buyer_in.height_cm is None or buyer_in.weight_kg is None:
         # buyer_inputs.height_cm / weight_kg are NOT NULL in the PRD data model.
         raise _validation_error("buyer.height_cm", "Укажите рост и вес")
-    if "screens_or_size_text" in required and not (product_in.screen_ids or product_in.size_text):
-        raise _validation_error(
-            "product.screen_ids", "Добавьте скрин размерной сетки или впишите размеры"
-        )
+    # The item must be identified somehow: a link is enough, a screen is optional.
+    if "screens_or_size_text" in required and not (
+        product_in.source_url or product_in.screen_ids or product_in.size_text
+    ):
+        raise _validation_error("product.source_url", "Вставьте ссылку на товар или добавьте скрин")
     if "measurements" in required and not (buyer_in.chest or buyer_in.waist or buyer_in.hips):
         raise _validation_error("buyer.chest", "Укажите хотя бы один обхват")
     if len(product_in.screen_ids) > cfg.max_screens:

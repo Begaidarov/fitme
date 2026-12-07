@@ -87,7 +87,7 @@ export function AnalysisForm() {
   const router = useRouter();
   const { data: config = DEFAULT_CONFIG } = useQuery({ queryKey: ["config"], queryFn: api.config });
   const screens = useUploads("product_screen", config.max_screens, config.max_upload_mb);
-  const screensRequired = config.required_fields.includes("screens_or_size_text");
+  const productRequired = config.required_fields.includes("screens_or_size_text");
   const [screensError, setScreensError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const guide = useRef<HTMLDialogElement>(null);
@@ -128,9 +128,10 @@ export function AnalysisForm() {
       setFormError("Дождитесь окончания загрузки файлов");
       return;
     }
-    if (screensRequired && !screens.ids.length) {
-      setScreensError("Добавьте скрин размерной сетки");
-      document.getElementById("product")?.scrollIntoView({ behavior: "smooth" });
+    // The item must be identified: a link is enough, screens are optional extras.
+    if (productRequired && !values.source_url.trim() && !screens.ids.length) {
+      setError("source_url", { message: "Вставьте ссылку на товар или добавьте скрин" });
+      setFocus("source_url");
       return;
     }
     if (config.required_fields.includes("measurements") && !values.chest && !values.waist && !values.hips) {
@@ -201,13 +202,13 @@ export function AnalysisForm() {
               Что за вещь
             </h2>
             <p className="text-sm leading-relaxed text-body-2 md:text-base">
-              Лучше всего работает скрин размерной сетки из карточки товара. Отзывы про маломерку
-              тоже пригодятся.
+              Вставьте ссылку на товар. Скрин размерной сетки или отзывов — по желанию: с ним
+              ответ точнее.
             </p>
-            {screensRequired && (
+            {productRequired && (
               <div className="mt-2 hidden items-start gap-2.5 rounded-lg bg-ghost px-4 py-3.5 md:flex">
                 <Info className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden="true" />
-                <span className="text-sm leading-normal">Нужен хотя бы один скрин.</span>
+                <span className="text-sm leading-normal">Достаточно ссылки или одного скрина.</span>
               </div>
             )}
           </div>
@@ -230,7 +231,7 @@ export function AnalysisForm() {
               <span id="screens-label" className="mb-2 block text-[13px] font-semibold">
                 Скрины товара{" "}
                 <span className="font-normal text-muted-foreground">
-                  — {screensRequired ? "" : "необязательно, "}до {config.max_screens}: сетка, карточка, отзывы
+                  — необязательно, до {config.max_screens}: сетка, карточка, отзывы
                 </span>
               </span>
               <UploadGrid
