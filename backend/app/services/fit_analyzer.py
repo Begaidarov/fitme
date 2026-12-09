@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
 from app.models import Analysis, Upload, utcnow
-from app.schemas.analysis import FIT_PREFERENCE_RU
+from app.schemas.analysis import FIT_PREFERENCE_RU, GARMENT_TYPE_RU
 from app.schemas.fit_result import FitResult, render_result_text
 from app.services import product_page
 from app.services.cache import set_cached
@@ -54,6 +54,7 @@ def template_context(analysis_like: Any) -> tuple[dict[str, Any], dict[str, Any]
         "characteristics": product.characteristics,
         "details": product.details,
         "screens_count": len(product.screen_ids or []),
+        "garment_type": GARMENT_TYPE_RU.get(getattr(product, "garment_type", None) or ""),
     }
     buyer_ctx = {
         "height_cm": buyer.height_cm,
@@ -214,6 +215,8 @@ async def run_analysis(
             images += await page_photos(page)
             if page.title and not analysis.product.title:
                 analysis.product.title = page.title[:300]
+            if page.garment_type and not analysis.product.garment_type:
+                analysis.product.garment_type = page.garment_type  # for the admin history
 
         content = await build_content(images, user_text)
         try:

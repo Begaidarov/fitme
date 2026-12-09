@@ -8,8 +8,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { api } from "@/lib/api";
-import { shortId, VERDICT_CLASS, VERDICT_SHORT } from "@/lib/labels";
-import type { AnalysisStatus } from "@/lib/types";
+import { GARMENT_TYPE_LABEL, shortId, VERDICT_CLASS, VERDICT_SHORT } from "@/lib/labels";
+import type { AnalysisStatus, GarmentType } from "@/lib/types";
 import { cn, formatCompact, formatDateTime, formatNumber } from "@/lib/utils";
 
 const STATUS_CLASS: Record<AnalysisStatus, string> = {
@@ -308,6 +308,9 @@ function requestText(product: Record<string, unknown>, buyer: Record<string, unk
   return [
     `Товар: ${v(product.marketplace)} · скринов ${v(product.screens_count)}`,
     product.source_url ? `Ссылка: ${String(product.source_url)}` : null,
+    product.garment_type
+      ? `Тип вещи: ${GARMENT_TYPE_LABEL[product.garment_type as GarmentType] ?? String(product.garment_type)}`
+      : null,
     product.size_text ? `Размеры: ${String(product.size_text)}` : null,
     product.characteristics ? `Характеристики: ${String(product.characteristics)}` : null,
     product.details ? `Детали: ${String(product.details)}` : null,

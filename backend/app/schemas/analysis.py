@@ -14,6 +14,14 @@ FIT_PREFERENCE_RU: dict[str, str] = {
     "oversize": "oversize",
 }
 
+# Which buyer measurements matter is decided by the garment type (see the form).
+GarmentType = Literal["top", "bottom", "full"]
+GARMENT_TYPE_RU: dict[str, str] = {
+    "top": "верх (футболка, рубашка, свитер, куртка и т. п.)",
+    "bottom": "низ (брюки, джинсы, юбка, шорты и т. п.)",
+    "full": "платье, комбинезон или костюм",
+}
+
 
 class Characteristics(BaseModel):
     composition: str | None = Field(default=None, max_length=300)
@@ -39,6 +47,7 @@ class ProductIn(BaseModel):
     size_text: str | None = Field(default=None, max_length=4000)
     characteristics: Characteristics = Field(default_factory=Characteristics)
     details: str | None = Field(default=None, max_length=2000)
+    garment_type: GarmentType | None = None
 
     @field_validator("source_url", "size_text", "details")
     @classmethod
@@ -82,6 +91,14 @@ class ProductSummary(BaseModel):
     title: str | None
     characteristics: str | None
     screens_count: int
+    garment_type: GarmentType | None = None
+
+
+class ProductPreview(BaseModel):
+    """What could be read from a product link before the form is sent."""
+
+    title: str | None
+    garment_type: GarmentType | None
 
 
 class BuyerSummary(BaseModel):

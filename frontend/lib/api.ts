@@ -6,6 +6,7 @@ import type {
   AnalysisPublic,
   CheckSettings,
   Prompt,
+  ProductPreview,
   PromptTestOut,
   PublicConfig,
   TestCase,
@@ -103,6 +104,8 @@ export const api = {
     });
   },
 
+  productPreview: (url: string) =>
+    request<ProductPreview>(`/api/product-preview?url=${encodeURIComponent(url)}`),
   createAnalysis: (body: AnalysisCreate) =>
     request<{ id: string; status: string }>("/api/analyses", { method: "POST", body: json(body) }),
   getAnalysis: (id: string) => request<AnalysisPublic>(`/api/analyses/${id}`),

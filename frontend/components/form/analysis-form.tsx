@@ -12,8 +12,8 @@ import { GhostWord } from "@/components/site/site-chrome";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldHint, Input, Label, Textarea } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
-import { FIT_PREFERENCES } from "@/lib/labels";
-import type { AnalysisCreate, FitPreference, PublicConfig } from "@/lib/types";
+import { FIT_PREFERENCES, GARMENT_TYPES, MEASURE_LABEL, MEASURES_BY_TYPE } from "@/lib/labels";
+import type { AnalysisCreate, FitPreference, GarmentType, Measure, PublicConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { MeasureGuide } from "./measure-guide";
@@ -44,6 +44,7 @@ const schema = z.object({
     .trim()
     .max(2000)
     .refine((v) => v === "" || /^https?:\/\/\S+$/i.test(v), "Ссылка должна начинаться с http"),
+  garment_type: z.enum(["", "top", "bottom", "full"]),
   height_cm: intField("Рост", 100, 230).refine((v) => v !== "", "Укажите рост"),
   weight_kg: intField("Вес", 30, 250).refine((v) => v !== "", "Укажите вес"),
   chest: intField("Грудь", 40, 200),
@@ -60,6 +61,7 @@ type FormValues = z.infer<typeof schema>;
 
 const EMPTY: FormValues = {
   source_url: "",
+  garment_type: "",
   height_cm: "",
   weight_kg: "",
   chest: "",
@@ -75,6 +77,7 @@ const EMPTY: FormValues = {
 const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "product.source_url": "source_url",
   "product.screen_ids": "screens",
+  "product.garment_type": "garment_type",
   "buyer.height_cm": "height_cm",
   "buyer.weight_kg": "weight_kg",
   "buyer.chest": "chest",
@@ -89,6 +92,16 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
 const toInt = (v: string) => (v.trim() === "" ? null : Number(v));
 const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
 
+// Links the backend can read; others are not sent to /api/product-preview.
+const READABLE_LINK =
+  /^https?:\/\/(?:www\.)?(?:wildberries\.(?:ru|kz|by|am|kg|uz)\/catalog\/\d|kaspi\.kz\/shop\/p\/)/i;
+
+const MEASURE_GRID: Record<number, string> = {
+  2: "md:grid-cols-2",
+  4: "md:grid-cols-4",
+  5: "md:grid-cols-5",
+};
+
 export function AnalysisForm() {
   const router = useRouter();
   const { data: config = DEFAULT_CONFIG } = useQuery({ queryKey: ["config"], queryFn: api.config });
@@ -102,9 +115,11 @@ export function AnalysisForm() {
     register,
     handleSubmit,
     setValue,
+    getValues,
     watch,
     reset,
     setError,
+    clearErrors,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: EMPTY, mode: "onBlur" });
@@ -121,6 +136,50 @@ export function AnalysisForm() {
   }, [reset]);
 
   const fitPreference = watch("fit_preference");
+  const garmentType = watch("garment_type");
+  const sourceUrl = watch("source_url");
+  const measures = MEASURES_BY_TYPE[garmentType];
+  // Type set from the link; a type the buyer picked by hand is never overwritten.
+  const [detectedType, setDetectedType] = useState<GarmentType | null>(null);
+  const [detecting, setDetecting] = useState(false);
+
+  // Hidden measurements must not block the submit: drop invalid ones (valid ones are kept
+  // for switching back, and are not sent).
+  useEffect(() => {
+    for (const m of MEASURES_BY_TYPE[""]) {
+      if (measures.includes(m)) continue;
+      if (!schema.shape[m].safeParse(getValues(m)).success) setValue(m, "");
+      clearErrors(m);
+    }
+  }, [measures, clearErrors, getValues, setValue]);
+
+  useEffect(() => {
+    const url = sourceUrl.trim();
+    if (!READABLE_LINK.test(url)) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      setDetecting(true);
+      try {
+        const preview = await api.productPreview(url);
+        const current = getValues("garment_type");
+        if (!stale && preview.garment_type && (current === "" || current === detectedType)) {
+          setValue("garment_type", preview.garment_type);
+          setDetectedType(preview.garment_type);
+        }
+      } catch {
+        /* best-effort: the buyer can pick the type by hand */
+      } finally {
+        if (!stale) setDetecting(false);
+      }
+    }, 600);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+      setDetecting(false);
+    };
+    // detectedType is read at fire time; re-running on its change would refetch the same link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceUrl, getValues, setValue]);
 
   useEffect(() => {
     if (screens.items.length) setScreensError(undefined);
@@ -140,9 +199,12 @@ export function AnalysisForm() {
       setFocus("source_url");
       return;
     }
-    if (config.required_fields.includes("measurements") && !values.chest && !values.waist && !values.hips && !values.shoulders && !values.sleeve_length) {
-      setError("chest", { message: "Укажите хотя бы один обхват" });
-      setFocus("chest");
+    // Only the measurements shown for the garment type are sent; hidden ones may hold old input.
+    const shown = MEASURES_BY_TYPE[values.garment_type];
+    const measure = (name: Measure) => (shown.includes(name) ? toInt(values[name]) : null);
+    if (config.required_fields.includes("measurements") && !shown.some((m) => values[m])) {
+      setError(shown[0], { message: "Укажите хотя бы одну мерку" });
+      setFocus(shown[0]);
       return;
     }
 
@@ -153,15 +215,16 @@ export function AnalysisForm() {
         size_text: null,
         characteristics: {},
         details: null,
+        garment_type: values.garment_type || null,
       },
       buyer: {
         height_cm: Number(values.height_cm),
         weight_kg: Number(values.weight_kg),
-        chest: toInt(values.chest),
-        waist: toInt(values.waist),
-        hips: toInt(values.hips),
-        shoulders: toInt(values.shoulders),
-        sleeve_length: toInt(values.sleeve_length),
+        chest: measure("chest"),
+        waist: measure("waist"),
+        hips: measure("hips"),
+        shoulders: measure("shoulders"),
+        sleeve_length: measure("sleeve_length"),
         usual_size: orNull(values.usual_size),
         fit_preference: (values.fit_preference || null) as FitPreference | null,
         description: orNull(values.description),
@@ -233,6 +296,62 @@ export function AnalysisForm() {
                 {...register("source_url")}
               />
               <FieldError message={err("source_url")} />
+            </div>
+
+            <div>
+              <span id="garment-label" className="mb-2 block text-[13px] font-semibold">
+                Тип вещи{" "}
+                <span className="font-normal text-muted-foreground">
+                  — по нему спросим только нужные мерки
+                </span>
+              </span>
+              <div
+                role="group"
+                aria-labelledby="garment-label"
+                aria-describedby="garment-hint"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              >
+                {GARMENT_TYPES.map((g) => {
+                  const on = garmentType === g.value;
+                  return (
+                    <button
+                      key={g.value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setValue("garment_type", on ? "" : g.value);
+                        setDetectedType(null);
+                      }}
+                      className={cn(
+                        "flex cursor-pointer flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors",
+                        on
+                          ? "border-secondary bg-secondary text-white"
+                          : "border-input bg-white text-foreground hover:border-foreground",
+                      )}
+                    >
+                      <span className="text-sm font-semibold">{g.label}</span>
+                      <span className={cn("text-xs", on ? "text-white/80" : "text-muted-foreground")}>
+                        {g.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldHint id="garment-hint">
+                {detecting ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    Определяем тип по ссылке…
+                  </span>
+                ) : detectedType && garmentType === detectedType ? (
+                  "Определили по ссылке — если не так, выберите другой."
+                ) : garmentType ? (
+                  "Нажмите ещё раз, чтобы снять выбор."
+                ) : (
+                  "Для ссылок Wildberries и Kaspi определим сами. Можно не выбирать — тогда покажем все мерки."
+                )}
+              </FieldHint>
+              <FieldError message={err("garment_type")} />
             </div>
 
             <div>
@@ -310,20 +429,21 @@ export function AnalysisForm() {
             </div>
 
             <fieldset>
-              <legend className="mb-2 block text-[13px] font-semibold">Мерки, см</legend>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-5 md:gap-3">
-                {(
-                  [
-                    ["chest", "Грудь"],
-                    ["waist", "Талия"],
-                    ["hips", "Бёдра"],
-                    ["shoulders", "Ширина плеч"],
-                    ["sleeve_length", "Длина рукава"],
-                  ] as const
-                ).map(([name, label]) => (
+              <legend className="mb-2 block text-[13px] font-semibold">
+                Мерки, см
+                {garmentType && (
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    — только нужные для типа «
+                    {GARMENT_TYPES.find((g) => g.value === garmentType)?.label}»
+                  </span>
+                )}
+              </legend>
+              <div className={cn("grid grid-cols-2 gap-2 md:gap-3", MEASURE_GRID[measures.length])}>
+                {measures.map((name) => (
                   <div key={name}>
                     <label htmlFor={name} className="mb-1.5 block text-xs text-muted-foreground">
-                      {label}
+                      {MEASURE_LABEL[name]}
                     </label>
                     <Input
                       id={name}
@@ -335,11 +455,7 @@ export function AnalysisForm() {
                   </div>
                 ))}
               </div>
-              <FieldError
-                message={
-                  err("chest") ?? err("waist") ?? err("hips") ?? err("shoulders") ?? err("sleeve_length")
-                }
-              />
+              <FieldError message={measures.map((m) => err(m)).find(Boolean)} />
               <button
                 type="button"
                 onClick={() => guide.current?.showModal()}

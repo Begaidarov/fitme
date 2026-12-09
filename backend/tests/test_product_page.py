@@ -123,6 +123,46 @@ def test_parse_kaspi_html() -> None:
     assert len(page.photo_urls) == pp.MAX_PHOTOS
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Джинсы", "bottom"),
+        ("Женские брюки", "bottom"),
+        ("Платья", "full"),
+        ("Платье-рубашка", "full"),
+        ("Костюм с брюками", "full"),
+        ("Женские легкие куртки и ветровки", "top"),
+        ("Футболки", "top"),
+        ("Кроссовки", None),
+        (None, None),
+    ],
+)
+def test_classify_garment(text, expected) -> None:
+    assert pp.classify_garment(text) == expected
+
+
+def test_garment_type_from_page() -> None:
+    assert pp.parse_wb_card(WB_CARD).garment_type == "full"
+    # Kaspi breadcrumbs here are generic, so the title ("Кожаная куртка") decides.
+    page = pp.parse_kaspi_html(KASPI_HTML)
+    assert page is not None and page.garment_type == "top"
+
+
+async def test_product_preview(client, monkeypatch) -> None:
+    async def fake_fetch(url, *_a):
+        return pp.parse_wb_card({**WB_CARD, "subj_name": "Джинсы", "imt_name": "Джинсы mom"})
+
+    monkeypatch.setattr(pp, "fetch", fake_fetch)
+    r = await client.get(
+        "/api/product-preview",
+        params={"url": "https://www.wildberries.ru/catalog/160737571/detail.aspx"},
+    )
+    assert r.status_code == 200
+    assert r.json() == {"title": "Джинсы mom", "garment_type": "bottom"}
+    other = await client.get("/api/product-preview", params={"url": "https://evil.example/x"})
+    assert other.json() == {"title": None, "garment_type": None}
+
+
 def test_parse_kaspi_html_without_data() -> None:
     assert pp.parse_kaspi_html("<html>captcha</html>") is None
 

@@ -222,7 +222,8 @@ async def test_prompt(
         p, b = case_data.get("product", {}), case_data.get("buyer", {})
         fake = SimpleNamespace(
             product=SimpleNamespace(**{k: p.get(k) for k in
-                                       ("source_url", "size_text", "characteristics", "details")},
+                                       ("source_url", "size_text", "characteristics", "details",
+                                        "garment_type")},
                                     screen_ids=p.get("screens", [])),
             buyer_input=SimpleNamespace(**{k: b.get(k) for k in
                                            ("height_cm", "weight_kg", "chest", "waist", "hips",
@@ -427,6 +428,7 @@ async def analysis_detail(analysis_id: uuid.UUID, session: SessionDep, _: AdminD
             "size_text": p.size_text,
             "characteristics": p.characteristics,
             "details": p.details,
+            "garment_type": p.garment_type,
             "screens_count": len(p.screen_ids or []),
         },
         # Photos are personal data: only their number is shown in the admin panel.

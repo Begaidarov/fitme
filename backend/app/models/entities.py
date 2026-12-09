@@ -49,6 +49,7 @@ class Product(Base):
     size_chart: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
     characteristics: Mapped[str | None] = mapped_column(Text)
     details: Mapped[str | None] = mapped_column(Text)
+    garment_type: Mapped[str | None] = mapped_column(String(16))  # top / bottom / full
     screen_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

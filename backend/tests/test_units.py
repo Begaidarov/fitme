@@ -44,7 +44,7 @@ def test_seed_prompt_renders() -> None:
     text = render_user_template(
         user_template,
         {"source_url": None, "size_text": "M 92", "characteristics": None, "details": None,
-         "screens_count": 1},
+         "screens_count": 1, "garment_type": "низ (брюки, джинсы, юбка, шорты и т. п.)"},
         {"height_cm": 168, "weight_kg": 60, "chest": 88, "waist": None, "hips": 96,
          "shoulders": 41, "sleeve_length": 60, "usual_size": None, "fit_preference": "по фигуре",
          "description": None, "photos_count": 0},
@@ -53,6 +53,8 @@ def test_seed_prompt_renders() -> None:
     assert "талия —" in text
     assert "ширина плеч 41" in text
     assert "длина рукава 60" in text
+    assert "Тип вещи: низ (брюки" in text
+    assert "Учитывай тип вещи" in system_prompt
 
 
 def test_template_syntax_error() -> None:

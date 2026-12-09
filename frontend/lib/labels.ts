@@ -1,4 +1,12 @@
-import type { Confidence, FitPreference, Verdict, Zone, ZoneStatus } from "./types";
+import type {
+  Confidence,
+  FitPreference,
+  GarmentType,
+  Measure,
+  Verdict,
+  Zone,
+  ZoneStatus,
+} from "./types";
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
   fits: "Подойдёт",
@@ -62,6 +70,32 @@ export const FIT_PREFERENCES: { value: FitPreference; label: string }[] = [
 export const FIT_PREFERENCE_LABEL: Record<FitPreference, string> = Object.fromEntries(
   FIT_PREFERENCES.map((f) => [f.value, f.label]),
 ) as Record<FitPreference, string>;
+
+export const GARMENT_TYPES: { value: GarmentType; label: string; hint: string }[] = [
+  { value: "top", label: "Верх", hint: "футболка, рубашка, свитер, куртка" },
+  { value: "bottom", label: "Низ", hint: "брюки, джинсы, юбка, шорты" },
+  { value: "full", label: "Платье, костюм", hint: "платье, комбинезон, костюм" },
+];
+
+export const GARMENT_TYPE_LABEL: Record<GarmentType, string> = Object.fromEntries(
+  GARMENT_TYPES.map((g) => [g.value, g.label]),
+) as Record<GarmentType, string>;
+
+export const MEASURE_LABEL: Record<Measure, string> = {
+  chest: "Грудь",
+  waist: "Талия",
+  hips: "Бёдра",
+  shoulders: "Ширина плеч",
+  sleeve_length: "Длина рукава",
+};
+
+/** Buyer measurements that matter for each garment type; all of them when the type is unknown. */
+export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
+  top: ["chest", "waist", "shoulders", "sleeve_length"],
+  bottom: ["waist", "hips"],
+  full: ["chest", "waist", "hips", "shoulders", "sleeve_length"],
+  "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
+};
 
 export function shortId(id: string): string {
   return `#${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;

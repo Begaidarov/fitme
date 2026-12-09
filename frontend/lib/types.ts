@@ -7,6 +7,13 @@ export type Verdict = "fits" | "fits_with_caveats" | "not_recommended" | "insuff
 export type Confidence = "high" | "medium" | "low";
 export type FitPreference = "tight" | "regular" | "loose" | "oversize";
 export type AnalysisStatus = "queued" | "processing" | "done" | "failed";
+export type GarmentType = "top" | "bottom" | "full";
+export type Measure = "chest" | "waist" | "hips" | "shoulders" | "sleeve_length";
+
+export interface ProductPreview {
+  title: string | null;
+  garment_type: GarmentType | null;
+}
 
 export interface ZoneFit {
   zone: Zone;
@@ -50,6 +57,7 @@ export interface AnalysisCreate {
     size_text?: string | null;
     characteristics: { composition?: string | null; fit?: string | null; length?: string | null };
     details?: string | null;
+    garment_type?: GarmentType | null;
   };
   buyer: {
     height_cm: number;
@@ -80,6 +88,7 @@ export interface AnalysisPublic {
     title: string | null;
     characteristics: string | null;
     screens_count: number;
+    garment_type?: GarmentType | null;
   };
   buyer: {
     height_cm: number;

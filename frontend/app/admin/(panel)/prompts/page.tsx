@@ -18,6 +18,7 @@ const VARIABLES = [
   "product.characteristics",
   "product.details",
   "product.screens_count",
+  "product.garment_type",
   "buyer.height_cm",
   "buyer.weight_kg",
   "buyer.chest",

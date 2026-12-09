@@ -9,7 +9,8 @@
 | GET | `/api/health` | `{status, postgres, redis}`; 503, если что-то недоступно |
 | GET | `/api/config` | `{max_screens, max_photos, required_fields, photo_retention_days, max_upload_mb}` |
 | POST | `/api/uploads` | multipart: `file`, `kind` = `product_screen` \| `buyer_photo` → 201 `{id, kind, width, height, size}`; 413 / 415 / 429 |
-| POST | `/api/analyses` | `{product: {source_url?, screen_ids[], size_text?, characteristics: {composition?, fit?, length?}, details?}, buyer: {height_cm, weight_kg, chest?, waist?, hips?, shoulders? (ширина плеч, см), sleeve_length? (длина рукава, см), usual_size?, fit_preference? (tight\|regular\|loose\|oversize), description?, photo_ids[], consent}}` → 201 `{id, status}` (`done` сразу, если ответ взят из кеша) |
+| GET | `/api/product-preview?url=` | тип вещи по ссылке Wildberries / Kaspi → `{title, garment_type}` (`null`, если ссылку не прочитать); 60 запросов в час с IP |
+| POST | `/api/analyses` | `{product: {source_url?, screen_ids[], size_text?, characteristics: {composition?, fit?, length?}, details?, garment_type? (top\|bottom\|full)}, buyer: {height_cm, weight_kg, chest?, waist?, hips?, shoulders? (ширина плеч, см), sleeve_length? (длина рукава, см), usual_size?, fit_preference? (tight\|regular\|loose\|oversize), description?, photo_ids[], consent}}` → 201 `{id, status}` (`done` сразу, если ответ взят из кеша) |
 | GET | `/api/analyses/{id}` | `{id, status, created_at, result: FitResult\|null, error, feedback, product{…}, buyer{…}}` |
 | POST | `/api/analyses/{id}/feedback` | `{value: "up"\|"down"}` → 204 |
 

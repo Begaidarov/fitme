@@ -13,10 +13,11 @@ from app.schemas.analysis import (
     AnalysisPublic,
     BuyerSummary,
     FeedbackIn,
+    ProductPreview,
     ProductSummary,
 )
 from app.schemas.fit_result import FitResult, render_result_text
-from app.services import rate_limit
+from app.services import product_page, rate_limit
 from app.services.cache import get_cached, input_hash
 from app.services.fit_analyzer import public_error
 from app.services.prompts import get_active_prompt, get_check_settings
@@ -66,6 +67,25 @@ async def _check_uploads(
             raise _validation_error(field, "Файл не найден — загрузите его ещё раз")
         ordered.append(upload)
     return ordered
+
+
+PREVIEW_LIMIT_PER_HOUR = 60
+
+
+@router.get("/product-preview", response_model=ProductPreview)
+async def product_preview(
+    url: str, request: Request, settings: SettingsDep, redis: RedisDep
+) -> ProductPreview:
+    """Garment type from a WB / Kaspi link, so the form can ask only the needed measurements."""
+    if product_page.detect(url[:2000]) is None:
+        return ProductPreview(title=None, garment_type=None)
+    ip = rate_limit.client_ip(request, settings.trust_proxy)
+    ident = rate_limit.ip_key(ip, settings.jwt_secret.get_secret_value())
+    await rate_limit.hit(redis, "preview", ident, PREVIEW_LIMIT_PER_HOUR, 3600)
+    page = await product_page.fetch(url[:2000])
+    if page is None:
+        return ProductPreview(title=None, garment_type=None)
+    return ProductPreview(title=page.title, garment_type=page.garment_type)  # type: ignore[arg-type]
 
 
 @router.post("/analyses", response_model=AnalysisCreated, status_code=201)
@@ -130,6 +150,7 @@ async def create_analysis(
             "size_text": product_in.size_text,
             "characteristics": characteristics,
             "details": product_in.details,
+            "garment_type": product_in.garment_type,
             "screens": [u.sha256 for u in screens],
         },
         "buyer": {
@@ -145,6 +166,7 @@ async def create_analysis(
         size_text=product_in.size_text,
         characteristics=characteristics,
         details=product_in.details,
+        garment_type=product_in.garment_type,
         screen_ids=[str(u.id) for u in screens],
     )
     buyer = BuyerInput(
@@ -219,6 +241,7 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             title=a.product.title,
             characteristics=a.product.characteristics,
             screens_count=len(a.product.screen_ids or []),
+            garment_type=a.product.garment_type,  # type: ignore[arg-type]
         ),
         buyer=BuyerSummary(
             height_cm=a.buyer_input.height_cm,

@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import {
   CONFIDENCE_LABEL,
   FIT_PREFERENCE_LABEL,
+  GARMENT_TYPE_LABEL,
   VERDICT_LABEL,
   ZONE_MARKER,
   ZONE_ORDER,
@@ -106,6 +107,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
   const insufficient = r.verdict === "insufficient_data" || !size;
   const b = analysis.buyer;
   const chips = [
+    analysis.product.garment_type ? GARMENT_TYPE_LABEL[analysis.product.garment_type] : null,
     `${b.height_cm} см · ${b.weight_kg} кг`,
     b.chest || b.waist || b.hips ? `${b.chest ?? "—"} / ${b.waist ?? "—"} / ${b.hips ?? "—"}` : null,
     b.shoulders ? `Ширина плеч ${b.shoulders}` : null,
