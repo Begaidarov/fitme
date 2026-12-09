@@ -117,7 +117,16 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
       .join(" · ") || null,
   ].filter(Boolean) as string[];
   const zones = sortZones(r.fit_by_zone);
-  const bigSize = size && size.length <= 4;
+  // "56/5XL (RUS)" → "56/5XL" large + "(RUS)" small, so long sizes don't break the card.
+  const sizeMatch = size?.match(/^(.*?)\s*(\([^()]*\))?$/);
+  const sizeMain = sizeMatch?.[1] || size;
+  const sizeNote = sizeMatch?.[1] ? sizeMatch[2] : undefined;
+  const bigSize = sizeMain && sizeMain.length <= 4;
+  const sizeClass = bigSize
+    ? "text-[88px] md:text-[160px]"
+    : sizeMain && sizeMain.length <= 7
+      ? "text-6xl md:text-7xl"
+      : "text-4xl md:text-5xl";
 
   return (
     <div className="mx-auto flex max-w-[1280px] flex-col gap-8 px-5 pb-12 pt-6 md:gap-14 md:px-8 md:pb-24 md:pt-12">
@@ -149,20 +158,25 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-10 -right-3.5 text-[200px] font-extrabold leading-none text-[#262624] md:-bottom-20 md:-right-7 md:text-[380px]"
               >
-                {size}
+                {sizeMain}
               </div>
             )}
             <span className="relative text-xs font-semibold uppercase tracking-widest text-[#BDBDB6] md:text-[13px]">
               {insufficient ? "Размер не определён" : "Рекомендуем размер"}
             </span>
             {size ? (
-              <span
-                className={cn(
-                  "relative font-extrabold leading-[0.85]",
-                  bigSize ? "text-[88px] md:text-[160px]" : "text-5xl md:text-7xl",
+              <span className="relative flex flex-col gap-2">
+                <span
+                  className={cn(
+                    "font-extrabold leading-[0.9] [overflow-wrap:anywhere]",
+                    sizeClass,
+                  )}
+                >
+                  {sizeMain}
+                </span>
+                {sizeNote && (
+                  <span className="text-lg font-semibold text-[#BDBDB6] md:text-2xl">{sizeNote}</span>
                 )}
-              >
-                {size}
               </span>
             ) : (
               <span className="relative text-lg leading-snug md:text-xl">
@@ -179,11 +193,11 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
             </div>
           </div>
           {r.alternative_size && (
-            <div className="flex items-start gap-3.5 rounded-[10px] border border-border p-4 md:rounded-xl md:p-5">
-              <span className="flex min-w-10 shrink-0 items-center justify-center rounded-md border-[1.5px] border-foreground px-2 py-2 text-lg font-extrabold md:min-w-12 md:text-[22px]">
+            <div className="flex flex-wrap items-start gap-3.5 rounded-[10px] border border-border p-4 md:rounded-xl md:p-5">
+              <span className="flex min-w-10 max-w-full items-center justify-center rounded-md border-[1.5px] border-foreground px-2 py-2 text-lg font-extrabold [overflow-wrap:anywhere] md:min-w-12 md:text-[22px]">
                 {r.alternative_size}
               </span>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-1">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Альтернатива
                 </span>
