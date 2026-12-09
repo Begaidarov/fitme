@@ -299,62 +299,6 @@ export function AnalysisForm() {
             </div>
 
             <div>
-              <span id="garment-label" className="mb-2 block text-[13px] font-semibold">
-                Тип вещи{" "}
-                <span className="font-normal text-muted-foreground">
-                  — по нему спросим только нужные мерки
-                </span>
-              </span>
-              <div
-                role="group"
-                aria-labelledby="garment-label"
-                aria-describedby="garment-hint"
-                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-              >
-                {GARMENT_TYPES.map((g) => {
-                  const on = garmentType === g.value;
-                  return (
-                    <button
-                      key={g.value}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setValue("garment_type", on ? "" : g.value);
-                        setDetectedType(null);
-                      }}
-                      className={cn(
-                        "flex cursor-pointer flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors",
-                        on
-                          ? "border-secondary bg-secondary text-white"
-                          : "border-input bg-white text-foreground hover:border-foreground",
-                      )}
-                    >
-                      <span className="text-sm font-semibold">{g.label}</span>
-                      <span className={cn("text-xs", on ? "text-white/80" : "text-muted-foreground")}>
-                        {g.hint}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <FieldHint id="garment-hint">
-                {detecting ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                    Определяем тип по ссылке…
-                  </span>
-                ) : detectedType && garmentType === detectedType ? (
-                  "Определили по ссылке — если не так, выберите другой."
-                ) : garmentType ? (
-                  "Нажмите ещё раз, чтобы снять выбор."
-                ) : (
-                  "Для ссылок Wildberries и Kaspi определим сами. Можно не выбирать — тогда покажем все мерки."
-                )}
-              </FieldHint>
-              <FieldError message={err("garment_type")} />
-            </div>
-
-            <div>
               <span id="screens-label" className="mb-2 block text-[13px] font-semibold">
                 Скрины товара{" "}
                 <span className="font-normal text-muted-foreground">
@@ -426,6 +370,62 @@ export function AnalysisForm() {
                 />
                 <FieldError message={err("weight_kg")} />
               </div>
+            </div>
+
+            <div>
+              <span id="garment-label" className="mb-2 block text-[13px] font-semibold">
+                Тип вещи{" "}
+                <span className="font-normal text-muted-foreground">
+                  — по нему спросим только нужные мерки
+                </span>
+              </span>
+              <div
+                role="group"
+                aria-labelledby="garment-label"
+                aria-describedby="garment-hint"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              >
+                {GARMENT_TYPES.map((g) => {
+                  const on = garmentType === g.value;
+                  return (
+                    <button
+                      key={g.value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setValue("garment_type", on ? "" : g.value);
+                        setDetectedType(null);
+                      }}
+                      className={cn(
+                        "flex cursor-pointer flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors",
+                        on
+                          ? "border-secondary bg-secondary text-white"
+                          : "border-input bg-white text-foreground hover:border-foreground",
+                      )}
+                    >
+                      <span className="text-sm font-semibold">{g.label}</span>
+                      <span className={cn("text-xs", on ? "text-white/80" : "text-muted-foreground")}>
+                        {g.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldHint id="garment-hint">
+                {detecting ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    Определяем тип по ссылке…
+                  </span>
+                ) : detectedType && garmentType === detectedType ? (
+                  "Определили по ссылке — если не так, выберите другой."
+                ) : garmentType ? (
+                  "Нажмите ещё раз, чтобы снять выбор."
+                ) : (
+                  "Для ссылок Wildberries и Kaspi определим сами. Можно не выбирать — тогда покажем все мерки."
+                )}
+              </FieldHint>
+              <FieldError message={err("garment_type")} />
             </div>
 
             <fieldset>
