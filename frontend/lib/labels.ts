@@ -1,4 +1,5 @@
 import type {
+  BodyType,
   Confidence,
   FitPreference,
   GarmentType,
@@ -96,6 +97,18 @@ export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
   full: ["chest", "waist", "hips", "shoulders", "sleeve_length"],
   "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
 };
+
+export const BODY_TYPES: { value: BodyType; label: string }[] = [
+  { value: "hourglass", label: "Песочные часы" },
+  { value: "rectangle", label: "Прямоугольник" },
+  { value: "pear", label: "Груша" },
+  { value: "inverted_triangle", label: "Перевёрнутый треугольник" },
+  { value: "apple", label: "Яблоко" },
+];
+
+export const BODY_TYPE_LABEL: Record<BodyType, string> = Object.fromEntries(
+  BODY_TYPES.map((b) => [b.value, b.label]),
+) as Record<BodyType, string>;
 
 export function shortId(id: string): string {
   return `#${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;

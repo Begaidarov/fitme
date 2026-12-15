@@ -227,7 +227,8 @@ async def test_prompt(
                                     screen_ids=p.get("screens", [])),
             buyer_input=SimpleNamespace(**{k: b.get(k) for k in
                                            ("height_cm", "weight_kg", "chest", "waist", "hips",
-                                            "shoulders", "sleeve_length", "usual_size",
+                                            "shoulders", "sleeve_length", "body_type",
+                                            "usual_size",
                                             "fit_preference", "description")},
                                         photo_ids=b.get("photos", [])),
         )
@@ -440,6 +441,7 @@ async def analysis_detail(analysis_id: uuid.UUID, session: SessionDep, _: AdminD
             "hips": b.hips,
             "shoulders": b.shoulders,
             "sleeve_length": b.sleeve_length,
+            "body_type": b.body_type,
             "usual_size": b.usual_size,
             "fit_preference": b.fit_preference,
             "description": b.description,

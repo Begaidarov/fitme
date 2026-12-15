@@ -177,6 +177,7 @@ async def create_analysis(
         hips=buyer_in.hips,
         shoulders=buyer_in.shoulders,
         sleeve_length=buyer_in.sleeve_length,
+        body_type=buyer_in.body_type,
         usual_size=buyer_in.usual_size,
         fit_preference=buyer_in.fit_preference,
         description=buyer_in.description,
@@ -251,6 +252,7 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             hips=a.buyer_input.hips,
             shoulders=a.buyer_input.shoulders,
             sleeve_length=a.buyer_input.sleeve_length,
+            body_type=a.buyer_input.body_type,  # type: ignore[arg-type]
             usual_size=a.buyer_input.usual_size,
             fit_preference=a.buyer_input.fit_preference,
         ),

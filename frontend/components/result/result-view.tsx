@@ -10,6 +10,7 @@ import { GhostWord } from "@/components/site/site-chrome";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import {
+  BODY_TYPE_LABEL,
   CONFIDENCE_LABEL,
   FIT_PREFERENCE_LABEL,
   GARMENT_TYPE_LABEL,
@@ -112,6 +113,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
     b.chest || b.waist || b.hips ? `${b.chest ?? "—"} / ${b.waist ?? "—"} / ${b.hips ?? "—"}` : null,
     b.shoulders ? `Ширина плеч ${b.shoulders}` : null,
     b.sleeve_length ? `Рукав ${b.sleeve_length}` : null,
+    b.body_type ? `Фигура: ${BODY_TYPE_LABEL[b.body_type].toLowerCase()}` : null,
     [b.usual_size && `Обычно ${b.usual_size}`, b.fit_preference && FIT_PREFERENCE_LABEL[b.fit_preference]]
       .filter(Boolean)
       .join(" · ") || null,

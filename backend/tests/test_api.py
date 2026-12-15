@@ -101,6 +101,20 @@ async def test_garment_type_saved_and_validated(client) -> None:
     assert data["product"]["garment_type"] == "bottom"
 
 
+async def test_body_type_saved_and_validated(client) -> None:
+    product = {"source_url": "https://kaspi.kz/shop/p/x-12345678/"}
+    bad = await client.post(
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "body_type": "banana"}}
+    )
+    assert bad.status_code == 422
+    r = await client.post(
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "body_type": "pear"}}
+    )
+    assert r.status_code == 201, r.text
+    data = (await client.get(f"/api/analyses/{r.json()['id']}")).json()
+    assert data["buyer"]["body_type"] == "pear"
+
+
 async def test_link_without_screen_is_enough(client) -> None:
     r = await client.post(
         "/api/analyses",

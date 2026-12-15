@@ -47,7 +47,8 @@ def test_seed_prompt_renders() -> None:
         {"source_url": None, "size_text": "M 92", "characteristics": None, "details": None,
          "screens_count": 1, "garment_type": "низ (брюки, джинсы, юбка, шорты и т. п.)"},
         {"height_cm": 168, "weight_kg": 60, "chest": 88, "waist": None, "hips": 96,
-         "shoulders": 41, "sleeve_length": 60, "usual_size": None, "fit_preference": "по фигуре",
+         "shoulders": 41, "sleeve_length": 60, "body_type": "груша", "usual_size": None,
+         "fit_preference": "по фигуре",
          "description": None, "photos_count": 0},
     )
     assert "Рост: 168 см" in text
@@ -55,6 +56,7 @@ def test_seed_prompt_renders() -> None:
     assert "ширина плеч 41" in text
     assert "длина рукава 60" in text
     assert "Тип вещи: низ (брюки" in text
+    assert "Тип фигуры (со слов покупателя): груша" in text
     assert "Учитывай тип вещи" in system_prompt
 
 
