@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, analyses, health, uploads
+from app.api import admin, analyses, health, try_ons, uploads
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 
@@ -67,7 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
-    for module in (health, uploads, analyses, admin):
+    for module in (health, uploads, analyses, try_ons, admin):
         app.include_router(module.router)
     return app
 

@@ -57,7 +57,7 @@ class ProductPage:
 
     @property
     def garment_type(self) -> str | None:
-        """top / bottom / full by the marketplace category, falling back to the title."""
+        """top / bottom / full / shoes by the marketplace category, else by the title."""
         return classify_garment(self.category) or classify_garment(self.title)
 
     def as_prompt_block(self) -> str:
@@ -70,7 +70,11 @@ class ProductPage:
 
 
 # Word stems, checked in this order: "платье-рубашка" is a dress, "костюм с брюками" a set.
+# Shoes go first: "ботинки под брюки" are shoes, not trousers.
 GARMENT_STEMS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("shoes", ("обув", "кроссовк", "кеды", "кед ", "ботин", "ботильон", "туфл", "сапог",
+               "сандал", "босонож", "лофер", "мокасин", "слипон", "сланц", "шлепан",
+               "шлёпан", "тапоч", "тапки", "угги", "мюли", "сабо", "эспадриль", "дутики")),
     ("full", ("плать", "сарафан", "комбинезон", "костюм", "комплект", "пижам")),
     ("bottom", ("брюк", "джинс", "шорт", "юбк", "леггинс", "лосин", "кюлот", "бридж",
                 "джоггер", "штаны", "чинос", "трус")),

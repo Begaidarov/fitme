@@ -24,7 +24,10 @@ import {
 import type { AnalysisPublic, ZoneFit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { TryOnSection } from "./try-on";
 import { productLine } from "./waiting-view";
+
+const cm = (v: number) => String(v).replace(".", ",");
 
 function sortZones(zones: ZoneFit[]): ZoneFit[] {
   return [...zones].sort((a, b) => ZONE_ORDER.indexOf(a.zone) - ZONE_ORDER.indexOf(b.zone));
@@ -117,6 +120,9 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
     b.inseam ? `По шву ${b.inseam}` : null,
     b.thigh ? `Бедро ${b.thigh}` : null,
     b.neck ? `Шея ${b.neck}` : null,
+    b.foot_length || b.foot_width
+      ? `Стопа ${b.foot_length ? cm(b.foot_length) : "—"}${b.foot_width ? ` × ${cm(b.foot_width)}` : ""}`
+      : null,
     [
       b.gender && GENDER_LABEL[b.gender],
       b.body_type && `фигура: ${bodyTypeLabel(b.body_type, b.gender).toLowerCase()}`,
@@ -301,6 +307,8 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
           )}
         </div>
       </div>
+
+      <TryOnSection analysis={analysis} />
 
       <Feedback analysis={analysis} />
 

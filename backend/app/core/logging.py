@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 # Fields that must never reach the logs (personal data, secrets).
 _REDACT = {"password", "photo", "photos", "photo_ids", "height_cm", "weight_kg", "chest",
            "waist", "hips", "shoulders", "sleeve_length", "inseam", "thigh", "neck", "gender",
-           "body_type", "reference_item", "description", "api_key", "token"}
+           "body_type", "reference_item", "description", "api_key", "token", "foot_length",
+           "foot_width", "look", "prompt"}
 
 
 class JsonFormatter(logging.Formatter):

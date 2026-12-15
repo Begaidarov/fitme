@@ -1,0 +1,227 @@
+import base64
+import uuid
+from typing import Any
+
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import select
+
+from app.models import Analysis, Upload, utcnow
+from app.schemas.fit_result import FitResult
+from app.services import product_page
+from app.services.fit_analyzer import run_analysis
+from app.services.image_editor import (
+    EditRefusedError,
+    EditUnavailableError,
+    build_request,
+    extract_image,
+)
+from app.services.try_on import build_prompt, find_option, run_try_on, size_options
+from tests.conftest import VALID_RESULT, FakeClaude, png_bytes
+from tests.test_api import BUYER, upload
+
+LOOKS = [
+    {"size": "M", "summary": "Сядет по фигуре, брюки чуть коротковаты.",
+     "look": "Trouser hem ends 4 cm above the ankle bone, ankles exposed."},
+    {"size": "S", "summary": "Будет мала в бёдрах.",
+     "look": "Fabric pulls across the hips with horizontal strain wrinkles."},
+]
+RESULT_WITH_LOOKS: dict[str, Any] = {**VALID_RESULT, "size_looks": LOOKS}
+
+
+class FakeEditor:
+    def __init__(self, outcomes: list[Any] | None = None) -> None:
+        self.outcomes = list(outcomes or [png_bytes((300, 400), "blue")])
+        self.calls: list[dict[str, Any]] = []
+
+    async def edit(self, *, prompt: str, images: list[tuple[str, bytes, str]]) -> bytes:
+        self.calls.append({"prompt": prompt, "images": images})
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+@pytest.fixture
+def enabled(settings) -> None:
+    settings.gemini_api_key = SecretStr("test-key")
+
+
+async def done_analysis(client, maker, storage, redis, result=RESULT_WITH_LOOKS) -> str:
+    screen_id = await upload(client)
+    r = await client.post(
+        "/api/analyses",
+        json={"product": {"screen_ids": [screen_id], "garment_type": "bottom"},
+              "buyer": {**BUYER, "inseam": 78}},
+    )
+    analysis_id = r.json()["id"]
+    await run_analysis(
+        maker, uuid.UUID(analysis_id), storage=storage, claude=FakeClaude([result]), redis=redis
+    )
+    return analysis_id
+
+
+# ---------- units ----------
+
+
+def test_size_looks_are_trimmed_not_rejected() -> None:
+    long = {"size": "M", "summary": "ок", "look": "x" * 5000}
+    r = FitResult.model_validate({**VALID_RESULT, "size_looks": [long] * 6})
+    assert len(r.size_looks) == 4 and len(r.size_looks[0].look) == 1500
+
+
+def test_size_options_fall_back_to_zones() -> None:
+    old = FitResult.model_validate(VALID_RESULT)  # an analysis made before size_looks
+    [option] = size_options(old)
+    assert option.size == "M"
+    assert "chest: fits well (запас 4 см)" in option.look
+    assert "hips: tight" in option.look
+    new = FitResult.model_validate(RESULT_WITH_LOOKS)
+    assert [o.size for o in size_options(new)] == ["M", "S"]
+    assert find_option(new, " s ") is not None and find_option(new, "XL") is None
+
+
+def test_gemini_request_and_response() -> None:
+    body = build_request("do it", [("Person:", b"abc", "image/jpeg")])
+    parts = body["contents"][0]["parts"]
+    assert parts[0] == {"text": "Person:"}
+    assert parts[1]["inline_data"] == {"mime_type": "image/jpeg", "data": "YWJj"}
+    assert parts[-1] == {"text": "do it"}
+    assert body["generationConfig"]["responseModalities"] == ["IMAGE"]
+
+    data = base64.b64encode(b"img").decode()
+    answer = {"candidates": [{"content": {"parts": [{"text": "hi"},
+                                                    {"inlineData": {"data": data}}]}}]}
+    assert extract_image(answer) == b"img"
+    with pytest.raises(EditRefusedError, match="SAFETY"):
+        extract_image({"promptFeedback": {"blockReason": "SAFETY"}})
+    with pytest.raises(EditRefusedError, match="IMAGE_SAFETY"):
+        extract_image({"candidates": [{"finishReason": "IMAGE_SAFETY", "content": {}}]})
+
+
+# ---------- API + worker ----------
+
+
+async def test_disabled_without_key(client, maker, storage, redis) -> None:
+    assert (await client.get("/api/config")).json()["try_on_enabled"] is False
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post(f"/api/analyses/{analysis_id}/try-ons",
+                          json={"size": "M", "photo_id": photo_id, "consent": True})
+    assert r.status_code == 503
+
+
+async def test_validation(client, maker, storage, redis, enabled) -> None:
+    assert (await client.get("/api/config")).json()["try_on_enabled"] is True
+    pending = (await client.post(
+        "/api/analyses", json={"product": {"size_text": "S 86"}, "buyer": BUYER})).json()["id"]
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    photo_id = await upload(client, "buyer_photo")
+    screen_id = await upload(client)
+    url = f"/api/analyses/{analysis_id}/try-ons"
+    ok = {"size": "M", "photo_id": photo_id, "consent": True}
+
+    r = await client.post(f"/api/analyses/{pending}/try-ons", json=ok)
+    assert r.status_code == 409
+    r = await client.post(url, json={**ok, "consent": False})
+    assert r.status_code == 422 and "согласие" in r.text
+    r = await client.post(url, json={**ok, "size": "XXL"})
+    assert r.status_code == 422
+    r = await client.post(url, json={**ok, "photo_id": screen_id})
+    assert r.status_code == 422
+
+
+async def test_full_flow(client, maker, storage, redis, queue, enabled) -> None:
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    sizes = (await client.get(f"/api/analyses/{analysis_id}")).json()["try_on_sizes"]
+    assert sizes == [{"size": "M", "summary": LOOKS[0]["summary"]},
+                     {"size": "S", "summary": LOOKS[1]["summary"]}]
+
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post(f"/api/analyses/{analysis_id}/try-ons",
+                          json={"size": "S", "photo_id": photo_id, "consent": True})
+    assert r.status_code == 201, r.text
+    try_on_id = r.json()["id"]
+    assert queue.jobs[-1] == ("try_on", (try_on_id,))
+
+    editor = FakeEditor([EditUnavailableError("503"), png_bytes((300, 400), "blue")])
+    await run_try_on(maker, uuid.UUID(try_on_id), storage=storage, editor=editor)
+    assert len(editor.calls) == 2  # one retry after overload
+    call = editor.calls[-1]
+    assert call["images"][0][0] == "Photo of the person:"
+    assert call["images"][1][0] == "Store screenshot 1:"  # no product page → buyer's screen
+    assert LOOKS[1]["look"] in call["prompt"]
+    assert "in size S" in call["prompt"] and "inside leg 78 cm" in call["prompt"]
+
+    data = (await client.get(f"/api/try-ons/{try_on_id}")).json()
+    assert data["status"] == "done", data
+    assert data["fit_summary"] == LOOKS[1]["summary"]
+    img = await client.get(data["image_url"])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    assert "private" in img.headers["cache-control"]
+    async with maker() as s:
+        saved = await s.scalar(select(Upload).where(Upload.kind == "try_on_result"))
+        assert saved is not None and saved.expires_at is not None
+
+
+async def test_product_page_photos_preferred(client, maker, storage, redis, enabled,
+                                             monkeypatch) -> None:
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    page = product_page.ProductPage(
+        marketplace="wildberries", title="Брюки",
+        photo_urls=["https://x/1.webp", "https://x/2.webp", "https://x/chart.webp"],
+    )
+    asked: list[list[str]] = []
+
+    async def fake_fetch(*_a: Any, **_k: Any) -> product_page.ProductPage:
+        return page
+
+    async def fake_download(p: product_page.ProductPage, *_a: Any) -> list[bytes]:
+        asked.append(p.photo_urls)
+        return [png_bytes() for _ in p.photo_urls]
+
+    monkeypatch.setattr(product_page, "fetch", fake_fetch)
+    monkeypatch.setattr(product_page, "download_photos", fake_download)
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post(f"/api/analyses/{analysis_id}/try-ons",
+                          json={"size": "M", "photo_id": photo_id, "consent": True})
+    editor = FakeEditor()
+    await run_try_on(maker, uuid.UUID(r.json()["id"]), storage=storage, editor=editor)
+    assert asked == [["https://x/1.webp", "https://x/2.webp"]]  # not the size chart
+    assert [label for label, *_ in editor.calls[0]["images"]][1:] == [
+        "Store photo of the item:", "Store photo of the item:"]
+
+
+async def test_refused_and_expired_photo(client, maker, storage, redis, enabled) -> None:
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    url = f"/api/analyses/{analysis_id}/try-ons"
+
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post(url, json={"size": "M", "photo_id": photo_id, "consent": True})
+    refusing = FakeEditor([EditRefusedError("SAFETY")])
+    await run_try_on(maker, uuid.UUID(r.json()["id"]), storage=storage, editor=refusing)
+    data = (await client.get(f"/api/try-ons/{r.json()['id']}")).json()
+    assert data["status"] == "failed" and "другое" in data["error"]
+    assert "SAFETY" not in data["error"] and data["image_url"] is None
+
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post(url, json={"size": "M", "photo_id": photo_id, "consent": True})
+    async with maker() as s:
+        u = await s.get(Upload, uuid.UUID(photo_id))
+        u.deleted_at = utcnow()
+        await s.commit()
+    editor = FakeEditor()
+    await run_try_on(maker, uuid.UUID(r.json()["id"]), storage=storage, editor=editor)
+    data = (await client.get(f"/api/try-ons/{r.json()['id']}")).json()
+    assert data["status"] == "failed" and "удалено" in data["error"]
+    assert editor.calls == []
+
+
+async def test_prompt_for_shoes_replaces_only_footwear(client, maker, storage, redis) -> None:
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    async with maker() as s:
+        a = await s.get(Analysis, uuid.UUID(analysis_id))
+        a.product.garment_type = "shoes"
+        option = find_option(FitResult.model_validate(a.result_json), "M")
+        prompt = build_prompt(a, option)
+    assert "Replace only the footwear." in prompt and "a pair of shoes" in prompt

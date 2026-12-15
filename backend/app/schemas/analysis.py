@@ -15,11 +15,12 @@ FIT_PREFERENCE_RU: dict[str, str] = {
 }
 
 # Which buyer measurements matter is decided by the garment type (see the form).
-GarmentType = Literal["top", "bottom", "full"]
+GarmentType = Literal["top", "bottom", "full", "shoes"]
 GARMENT_TYPE_RU: dict[str, str] = {
     "top": "верх (футболка, рубашка, свитер, куртка и т. п.)",
     "bottom": "низ (брюки, джинсы, юбка, шорты и т. п.)",
     "full": "платье, комбинезон или костюм",
+    "shoes": "обувь",
 }
 
 Gender = Literal["female", "male"]
@@ -81,6 +82,9 @@ class BuyerIn(BaseModel):
     inseam: int | None = Field(default=None, ge=50, le=110)  # inside leg, crotch to floor, cm
     thigh: int | None = Field(default=None, ge=35, le=90)  # one leg girth, cm
     neck: int | None = Field(default=None, ge=28, le=55)  # cm
+    # Shoes: half a centimetre is a whole size, so these keep one decimal.
+    foot_length: float | None = Field(default=None, ge=12, le=35)  # heel to longest toe, cm
+    foot_width: float | None = Field(default=None, ge=5, le=14)  # widest part, cm
     gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None = Field(default=None, max_length=50)
@@ -95,6 +99,11 @@ class BuyerIn(BaseModel):
     @classmethod
     def blank_to_none(cls, v: str | None) -> str | None:
         return v.strip() or None if v is not None else None
+
+    @field_validator("foot_length", "foot_width")
+    @classmethod
+    def one_decimal(cls, v: float | None) -> float | None:
+        return round(v, 1) if v is not None else None
 
 
 class AnalysisCreate(BaseModel):
@@ -134,11 +143,20 @@ class BuyerSummary(BaseModel):
     inseam: int | None = None
     thigh: int | None = None
     neck: int | None = None
+    foot_length: float | None = None
+    foot_width: float | None = None
     gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None
     reference_item: str | None = None
     fit_preference: str | None
+
+
+class TryOnSize(BaseModel):
+    """A size the buyer can see on their own photo, with what the picture will show."""
+
+    size: str
+    summary: str
 
 
 class AnalysisPublic(BaseModel):
@@ -152,6 +170,7 @@ class AnalysisPublic(BaseModel):
     feedback: Literal["up", "down"] | None
     product: ProductSummary
     buyer: BuyerSummary
+    try_on_sizes: list[TryOnSize] = Field(default_factory=list)
 
 
 class FeedbackIn(BaseModel):
@@ -164,3 +183,19 @@ class PublicConfig(BaseModel):
     required_fields: list[str]
     photo_retention_days: int
     max_upload_mb: int
+    try_on_enabled: bool = False
+
+
+class TryOnCreate(BaseModel):
+    size: str = Field(min_length=1, max_length=64)
+    photo_id: uuid.UUID
+    consent: bool = False
+
+
+class TryOnPublic(BaseModel):
+    id: uuid.UUID
+    status: Literal["queued", "processing", "done", "failed"]
+    size: str
+    fit_summary: str | None
+    image_url: str | None
+    error: str | None

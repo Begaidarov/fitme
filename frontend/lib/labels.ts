@@ -60,7 +60,9 @@ export const ZONE_MARKER: Record<ZoneStatus, number | null> = {
   unknown: null,
 };
 
-export const ZONE_ORDER: Zone[] = ["плечи", "грудь", "талия", "бёдра", "длина", "рукав"];
+export const ZONE_ORDER: Zone[] = [
+  "плечи", "грудь", "талия", "бёдра", "длина", "рукав", "стопа", "полнота",
+];
 
 export const FIT_PREFERENCES: { value: FitPreference; label: string }[] = [
   { value: "tight", label: "облегающе" },
@@ -77,6 +79,7 @@ export const GARMENT_TYPES: { value: GarmentType; label: string; hint: string }[
   { value: "top", label: "Верх", hint: "футболка, рубашка, свитер, куртка" },
   { value: "bottom", label: "Низ", hint: "брюки, джинсы, юбка, шорты" },
   { value: "full", label: "Платье, костюм", hint: "платье, комбинезон, костюм" },
+  { value: "shoes", label: "Обувь", hint: "кроссовки, туфли, ботинки, сапоги" },
 ];
 
 export const GARMENT_TYPE_LABEL: Record<GarmentType, string> = Object.fromEntries(
@@ -92,17 +95,24 @@ export const MEASURE_LABEL: Record<Measure, string> = {
   inseam: "Длина ног по шву",
   thigh: "Обхват бедра",
   neck: "Обхват шеи",
+  foot_length: "Длина стопы",
+  foot_width: "Ширина стопы",
 };
 
 export const ALL_MEASURES: Measure[] = [
   "chest", "waist", "hips", "shoulders", "sleeve_length", "inseam", "thigh", "neck",
+  "foot_length", "foot_width",
 ];
+
+/** Measurements in centimetres with one decimal (half a centimetre is a shoe size). */
+export const DECIMAL_MEASURES: ReadonlySet<Measure> = new Set(["foot_length", "foot_width"]);
 
 /** Buyer measurements that matter for each garment type; the basic five when it is unknown. */
 export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
   top: ["chest", "waist", "shoulders", "sleeve_length", "neck"],
   bottom: ["waist", "hips", "inseam", "thigh"],
   full: ["chest", "waist", "hips", "shoulders", "sleeve_length"],
+  shoes: ["foot_length", "foot_width"],
   "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
 };
 

@@ -18,6 +18,7 @@ import {
   bodyTypeLabel,
   FIT_PREFERENCES,
   GENDER_LABEL,
+  DECIMAL_MEASURES,
   GARMENT_TYPES,
   MEASURE_LABEL,
   ALL_MEASURES,
@@ -49,13 +50,28 @@ const intField = (label: string, min: number, max: number) =>
       message: `${label}: от ${min} до ${max}`,
     });
 
+function toNum(v: string): number | null {
+  return v.trim() === "" ? null : Number(v.trim().replace(",", "."));
+}
+
+// Shoes: half a centimetre is a whole size, so "24,5" is allowed.
+const decimalField = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => {
+      if (v === "") return true;
+      const n = toNum(v);
+      return /^\d{1,2}([.,]\d)?$/.test(v) && n !== null && n >= min && n <= max;
+    }, `${label}: от ${min} до ${max}`);
+
 const schema = z.object({
   source_url: z
     .string()
     .trim()
     .max(2000)
     .refine((v) => v === "" || /^https?:\/\/\S+$/i.test(v), "Ссылка должна начинаться с http"),
-  garment_type: z.enum(["", "top", "bottom", "full"]),
+  garment_type: z.enum(["", "top", "bottom", "full", "shoes"]),
   height_cm: intField("Рост", 100, 230).refine((v) => v !== "", "Укажите рост"),
   weight_kg: intField("Вес", 30, 250).refine((v) => v !== "", "Укажите вес"),
   chest: intField("Грудь", 40, 200),
@@ -66,6 +82,8 @@ const schema = z.object({
   inseam: intField("Длина ног по шву", 50, 110),
   thigh: intField("Обхват бедра", 35, 90),
   neck: intField("Обхват шеи", 28, 55),
+  foot_length: decimalField("Длина стопы", 12, 35),
+  foot_width: decimalField("Ширина стопы", 5, 14),
   reference_item: z.string().max(300),
   gender: z.enum(["", "female", "male"]),
   body_type: z.enum(["", "hourglass", "trapezoid", "rectangle", "pear", "inverted_triangle", "apple"]),
@@ -89,6 +107,8 @@ const EMPTY: FormValues = {
   inseam: "",
   thigh: "",
   neck: "",
+  foot_length: "",
+  foot_width: "",
   reference_item: "",
   gender: "",
   body_type: "",
@@ -111,6 +131,8 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "buyer.inseam": "inseam",
   "buyer.thigh": "thigh",
   "buyer.neck": "neck",
+  "buyer.foot_length": "foot_length",
+  "buyer.foot_width": "foot_width",
   "buyer.reference_item": "reference_item",
   "buyer.gender": "gender",
   "buyer.body_type": "body_type",
@@ -233,7 +255,8 @@ export function AnalysisForm() {
     }
     // Only the measurements shown for the garment type are sent; hidden ones may hold old input.
     const shown = measuresFor(values.garment_type, values.gender);
-    const measure = (name: Measure) => (shown.includes(name) ? toInt(values[name]) : null);
+    const measure = (name: Measure) =>
+      shown.includes(name) ? (DECIMAL_MEASURES.has(name) ? toNum : toInt)(values[name]) : null;
     if (config.required_fields.includes("measurements") && !shown.some((m) => values[m])) {
       setError(shown[0], { message: "Укажите хотя бы одну мерку" });
       setFocus(shown[0]);
@@ -260,6 +283,8 @@ export function AnalysisForm() {
         inseam: measure("inseam"),
         thigh: measure("thigh"),
         neck: measure("neck"),
+        foot_length: measure("foot_length"),
+        foot_width: measure("foot_width"),
         reference_item: orNull(values.reference_item),
         gender: values.gender || null,
         body_type: values.body_type || null,
@@ -461,7 +486,7 @@ export function AnalysisForm() {
                 role="group"
                 aria-labelledby="garment-label"
                 aria-describedby="garment-hint"
-                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                className="grid grid-cols-2 gap-2 md:grid-cols-4"
               >
                 {GARMENT_TYPES.map((g) => {
                   const on = garmentType === g.value;
@@ -525,14 +550,20 @@ export function AnalysisForm() {
                     </label>
                     <Input
                       id={name}
-                      inputMode="numeric"
-                      placeholder="—"
+                      inputMode={DECIMAL_MEASURES.has(name) ? "decimal" : "numeric"}
+                      placeholder={DECIMAL_MEASURES.has(name) ? "24,5" : "—"}
                       aria-invalid={Boolean(err(name))}
                       {...register(name)}
                     />
                   </div>
                 ))}
               </div>
+              {garmentType === "shoes" && (
+                <FieldHint>
+                  Меряйте вечером, стоя, в носках, в которых будете носить обувь: от пятки до
+                  самого длинного пальца. Если стопы разные — пишите большую.
+                </FieldHint>
+              )}
               <FieldError message={measures.map((m) => err(m)).find(Boolean)} />
               <button
                 type="button"
@@ -545,7 +576,11 @@ export function AnalysisForm() {
 
             <div>
               <Label htmlFor="usual_size">Обычно ношу</Label>
-              <Input id="usual_size" placeholder="Например: S/M, 44" {...register("usual_size")} />
+              <Input
+                id="usual_size"
+                placeholder={garmentType === "shoes" ? "Например: 38, EU 39" : "Например: S/M, 44"}
+                {...register("usual_size")}
+              />
             </div>
 
             <div>

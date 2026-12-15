@@ -29,6 +29,8 @@ const VARIABLES = [
   "buyer.inseam",
   "buyer.thigh",
   "buyer.neck",
+  "buyer.foot_length",
+  "buyer.foot_width",
   "buyer.reference_item",
   "buyer.gender",
   "buyer.body_type",

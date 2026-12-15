@@ -327,6 +327,7 @@ function requestText(product: Record<string, unknown>, buyer: Record<string, unk
     `Ширина плеч: ${v(buyer.shoulders)}`,
     `Длина рукава: ${v(buyer.sleeve_length)}`,
     `По шву / бедро / шея: ${v(buyer.inseam)} / ${v(buyer.thigh)} / ${v(buyer.neck)}`,
+    `Стопа, длина / ширина: ${v(buyer.foot_length)} / ${v(buyer.foot_width)}`,
     buyer.reference_item ? `Хорошо сидит: ${String(buyer.reference_item)}` : null,
     `Пол: ${buyer.gender ? (GENDER_LABEL[buyer.gender as Gender] ?? String(buyer.gender)) : "—"}`,
     `Тип фигуры: ${buyer.body_type ? bodyTypeLabel(buyer.body_type as BodyType, buyer.gender as Gender | null) : "—"}`,

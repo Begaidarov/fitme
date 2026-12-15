@@ -10,6 +10,7 @@ import type {
   PromptTestOut,
   PublicConfig,
   TestCase,
+  TryOn,
   UploadOut,
 } from "./types";
 
@@ -111,6 +112,14 @@ export const api = {
   getAnalysis: (id: string) => request<AnalysisPublic>(`/api/analyses/${id}`),
   feedback: (id: string, value: "up" | "down") =>
     request<void>(`/api/analyses/${id}/feedback`, { method: "POST", body: json({ value }) }),
+  createTryOn: (analysisId: string, body: { size: string; photo_id: string; consent: boolean }) =>
+    request<{ id: string; status: string }>(`/api/analyses/${analysisId}/try-ons`, {
+      method: "POST",
+      body: json(body),
+    }),
+  getTryOn: (id: string) => request<TryOn>(`/api/try-ons/${id}`),
+  /** Absolute URL of a same-origin API path (the try-on picture). */
+  url: (path: string) => `${API_URL}${path}`,
 
   admin: {
     login: (email: string, password: string) =>

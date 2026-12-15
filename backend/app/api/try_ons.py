@@ -1,0 +1,96 @@
+import uuid
+
+from fastapi import APIRouter, HTTPException, Request, Response
+
+from app.api.analyses import _check_uploads, _validation_error
+from app.api.deps import QueueDep, RedisDep, SessionDep, SettingsDep, StorageDep
+from app.models import Analysis, TryOn, Upload, utcnow
+from app.schemas.analysis import AnalysisCreated, TryOnCreate, TryOnPublic
+from app.schemas.fit_result import FitResult
+from app.services import rate_limit
+from app.services.try_on import find_option, public_error
+
+router = APIRouter(prefix="/api", tags=["try-on"])
+
+TRY_ON_LIMIT_PER_HOUR = 10  # each picture costs money: keep it lower than analyses
+
+
+@router.post("/analyses/{analysis_id}/try-ons", response_model=AnalysisCreated, status_code=201)
+async def create_try_on(
+    analysis_id: uuid.UUID,
+    body: TryOnCreate,
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    redis: RedisDep,
+    queue: QueueDep,
+) -> AnalysisCreated:
+    if not settings.gemini_api_key.get_secret_value():
+        raise HTTPException(503, "Примерка пока недоступна")
+    analysis = await session.get(Analysis, analysis_id)
+    if analysis is None:
+        raise HTTPException(404, "Анализ не найден")
+    if analysis.status != "done" or not analysis.result_json:
+        raise HTTPException(409, "Примерка доступна после подбора размера")
+    if not body.consent:
+        raise _validation_error("consent", "Нужно согласие на обработку фото")
+    if find_option(FitResult.model_validate(analysis.result_json), body.size) is None:
+        raise _validation_error("size", "Для этого размера примерка недоступна")
+    await _check_uploads(session, [body.photo_id], "buyer_photo", "photo_id")
+
+    ip = rate_limit.client_ip(request, settings.trust_proxy)
+    ident = rate_limit.ip_key(ip, settings.jwt_secret.get_secret_value())
+    await rate_limit.hit(redis, "try_on", ident, TRY_ON_LIMIT_PER_HOUR, 3600)
+
+    try_on = TryOn(
+        analysis_id=analysis.id,
+        size=body.size.strip(),
+        photo_id=body.photo_id,
+        status="queued",
+        model=settings.gemini_image_model,
+        consent_at=utcnow(),
+    )
+    session.add(try_on)
+    await session.commit()
+    await queue.enqueue_job("try_on", str(try_on.id))
+    return AnalysisCreated(id=try_on.id, status=try_on.status)
+
+
+async def _get_try_on(session: SessionDep, try_on_id: uuid.UUID) -> TryOn:
+    try_on = await session.get(TryOn, try_on_id)
+    if try_on is None:
+        raise HTTPException(404, "Примерка не найдена")
+    return try_on
+
+
+@router.get("/try-ons/{try_on_id}", response_model=TryOnPublic)
+async def get_try_on(try_on_id: uuid.UUID, session: SessionDep) -> TryOnPublic:
+    t = await _get_try_on(session, try_on_id)
+    return TryOnPublic(
+        id=t.id,
+        status=t.status,  # type: ignore[arg-type]
+        size=t.size,
+        fit_summary=t.fit_summary,
+        image_url=f"/api/try-ons/{t.id}/image" if t.status == "done" and t.result_id else None,
+        error=public_error(t.error) if t.status == "failed" else None,
+    )
+
+
+@router.get("/try-ons/{try_on_id}/image")
+async def get_try_on_image(
+    try_on_id: uuid.UUID, session: SessionDep, storage: StorageDep
+) -> Response:
+    """The picture is personal data: unguessable id, private cache, gone after expiry."""
+    t = await _get_try_on(session, try_on_id)
+    upload = await session.get(Upload, t.result_id) if t.result_id else None
+    if upload is None or upload.deleted_at is not None:
+        raise HTTPException(404, "Картинка уже удалена")
+    try:
+        data = await storage.read(upload.path)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Картинка уже удалена") from exc
+    return Response(
+        content=data,
+        media_type=upload.mime,
+        headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"},
+    )

@@ -1,13 +1,21 @@
 // Mirrors backend Pydantic schemas. Regenerate exact types with `npm run gen:api`
 // (writes lib/api-schema.d.ts) when the API changes.
 
-export type Zone = "плечи" | "грудь" | "талия" | "бёдра" | "длина" | "рукав";
+export type Zone =
+  | "плечи"
+  | "грудь"
+  | "талия"
+  | "бёдра"
+  | "длина"
+  | "рукав"
+  | "стопа"
+  | "полнота";
 export type ZoneStatus = "loose" | "perfect" | "tight" | "unknown";
 export type Verdict = "fits" | "fits_with_caveats" | "not_recommended" | "insufficient_data";
 export type Confidence = "high" | "medium" | "low";
 export type FitPreference = "tight" | "regular" | "loose" | "oversize";
 export type AnalysisStatus = "queued" | "processing" | "done" | "failed";
-export type GarmentType = "top" | "bottom" | "full";
+export type GarmentType = "top" | "bottom" | "full" | "shoes";
 export type Gender = "female" | "male";
 export type BodyType =
   | "hourglass"
@@ -24,7 +32,9 @@ export type Measure =
   | "sleeve_length"
   | "inseam"
   | "thigh"
-  | "neck";
+  | "neck"
+  | "foot_length"
+  | "foot_width";
 
 export interface ProductPreview {
   title: string | null;
@@ -48,6 +58,13 @@ export interface FitResult {
   explanation: string;
   style_tips: string[];
   missing_data: string[];
+  size_looks?: SizeLook[];
+}
+
+export interface SizeLook {
+  size: string;
+  summary: string;
+  look: string;
 }
 
 export interface PublicConfig {
@@ -56,6 +73,21 @@ export interface PublicConfig {
   required_fields: string[];
   photo_retention_days: number;
   max_upload_mb: number;
+  try_on_enabled?: boolean;
+}
+
+export interface TryOnSize {
+  size: string;
+  summary: string;
+}
+
+export interface TryOn {
+  id: string;
+  status: AnalysisStatus;
+  size: string;
+  fit_summary: string | null;
+  image_url: string | null;
+  error: string | null;
 }
 
 export interface UploadOut {
@@ -86,6 +118,8 @@ export interface AnalysisCreate {
     inseam?: number | null;
     thigh?: number | null;
     neck?: number | null;
+    foot_length?: number | null;
+    foot_width?: number | null;
     gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size?: string | null;
@@ -123,12 +157,15 @@ export interface AnalysisPublic {
     inseam?: number | null;
     thigh?: number | null;
     neck?: number | null;
+    foot_length?: number | null;
+    foot_width?: number | null;
     reference_item?: string | null;
     gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size: string | null;
     fit_preference: FitPreference | null;
   };
+  try_on_sizes?: TryOnSize[];
 }
 
 // ---- admin ----

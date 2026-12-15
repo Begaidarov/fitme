@@ -15,12 +15,14 @@ from app.schemas.analysis import (
     FeedbackIn,
     ProductPreview,
     ProductSummary,
+    TryOnSize,
 )
 from app.schemas.fit_result import FitResult, render_result_text
 from app.services import product_page, rate_limit
 from app.services.cache import get_cached, input_hash
 from app.services.fit_analyzer import public_error
 from app.services.prompts import get_active_prompt, get_check_settings
+from app.services.try_on import size_options
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["analyses"])
@@ -122,6 +124,8 @@ async def create_analysis(
         or buyer_in.inseam
         or buyer_in.thigh
         or buyer_in.neck
+        or buyer_in.foot_length
+        or buyer_in.foot_width
     ):
         raise _validation_error("buyer.chest", "Укажите хотя бы один обхват")
     if len(product_in.screen_ids) > cfg.max_screens:
@@ -183,6 +187,8 @@ async def create_analysis(
         inseam=buyer_in.inseam,
         thigh=buyer_in.thigh,
         neck=buyer_in.neck,
+        foot_length=buyer_in.foot_length,
+        foot_width=buyer_in.foot_width,
         reference_item=buyer_in.reference_item,
         gender=buyer_in.gender,
         body_type=buyer_in.body_type,
@@ -237,11 +243,17 @@ async def _get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> Analysis
 @router.get("/analyses/{analysis_id}", response_model=AnalysisPublic)
 async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisPublic:
     a = await _get_analysis(session, analysis_id)
+    result = FitResult.model_validate(a.result_json) if a.result_json else None
     return AnalysisPublic(
         id=a.id,
         status=a.status,  # type: ignore[arg-type]
         created_at=a.created_at,
-        result=FitResult.model_validate(a.result_json) if a.result_json else None,
+        result=result,
+        try_on_sizes=[
+            TryOnSize(size=o.size, summary=o.summary) for o in size_options(result)
+        ]
+        if result
+        else [],
         error=public_error(a.error) if a.status == "failed" else None,
         feedback=a.feedback,  # type: ignore[arg-type]
         product=ProductSummary(
@@ -263,6 +275,8 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             inseam=a.buyer_input.inseam,
             thigh=a.buyer_input.thigh,
             neck=a.buyer_input.neck,
+            foot_length=a.buyer_input.foot_length,
+            foot_width=a.buyer_input.foot_width,
             reference_item=a.buyer_input.reference_item,
             gender=a.buyer_input.gender,  # type: ignore[arg-type]
             body_type=a.buyer_input.body_type,  # type: ignore[arg-type]

@@ -1,8 +1,9 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-Zone = Literal["плечи", "грудь", "талия", "бёдра", "длина", "рукав"]
+ZONES = ["плечи", "грудь", "талия", "бёдра", "длина", "рукав", "стопа", "полнота"]
+Zone = Literal["плечи", "грудь", "талия", "бёдра", "длина", "рукав", "стопа", "полнота"]
 ZoneStatus = Literal["loose", "perfect", "tight", "unknown"]
 Verdict = Literal["fits", "fits_with_caveats", "not_recommended", "insufficient_data"]
 Confidence = Literal["high", "medium", "low"]
@@ -12,6 +13,21 @@ class ZoneFit(BaseModel):
     zone: Zone
     status: ZoneStatus
     note: str | None = None
+
+
+class SizeLook(BaseModel):
+    """How one size would look on this buyer — drives the virtual try-on picture."""
+
+    size: str = Field(min_length=1)
+    summary: str = Field(min_length=1)  # Russian, shown to the buyer
+    look: str = Field(min_length=1)  # English, for the image model
+
+    # Over-long text is cut, not rejected: a wordy look must not fail the whole analysis.
+    @field_validator("size", "summary", "look", mode="before")
+    @classmethod
+    def _cut(cls, v: Any, info: ValidationInfo) -> Any:
+        limit = {"size": 64, "summary": 400, "look": 1500}[info.field_name or "look"]
+        return v.strip()[:limit] if isinstance(v, str) else v
 
 
 class FitResult(BaseModel):
@@ -27,6 +43,12 @@ class FitResult(BaseModel):
     explanation: str = Field(min_length=1)
     style_tips: list[str] = Field(default_factory=list)
     missing_data: list[str] = Field(default_factory=list)
+    size_looks: list[SizeLook] = Field(default_factory=list)
+
+    @field_validator("size_looks", mode="after")
+    @classmethod
+    def _first_four(cls, v: list[SizeLook]) -> list[SizeLook]:
+        return v[:4]
 
 
 # JSON schema passed to Claude as the tool input_schema (kept in sync with FitResult).
@@ -51,10 +73,7 @@ SUBMIT_FIT_RESULT_TOOL: dict[str, Any] = {
                     "type": "object",
                     "required": ["zone", "status"],
                     "properties": {
-                        "zone": {
-                            "type": "string",
-                            "enum": ["плечи", "грудь", "талия", "бёдра", "длина", "рукав"],
-                        },
+                        "zone": {"type": "string", "enum": ZONES},
                         "status": {
                             "type": "string",
                             "enum": ["loose", "perfect", "tight", "unknown"],
@@ -67,6 +86,32 @@ SUBMIT_FIT_RESULT_TOOL: dict[str, Any] = {
             "explanation": {"type": "string", "description": "Markdown, 2–4 абзаца"},
             "style_tips": {"type": "array", "items": {"type": "string"}},
             "missing_data": {"type": "array", "items": {"type": "string"}},
+            "size_looks": {
+                "type": "array",
+                "maxItems": 4,
+                "description": (
+                    "Как вещь будет выглядеть на покупателе в рекомендованном, "
+                    "альтернативном и обычном для него размере — для виртуальной примерки."
+                ),
+                "items": {
+                    "type": "object",
+                    "required": ["size", "summary", "look"],
+                    "properties": {
+                        "size": {"type": "string"},
+                        "summary": {
+                            "type": "string",
+                            "description": "По-русски, одно предложение для покупателя",
+                        },
+                        "look": {
+                            "type": "string",
+                            "description": (
+                                "In English, for an image-editing model: where every edge "
+                                "ends on this body and how loose or tight each zone is"
+                            ),
+                        },
+                    },
+                },
+            },
         },
     },
 }

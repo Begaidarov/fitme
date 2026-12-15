@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_timeout_seconds: float = 90.0
 
+    # Virtual try-on: Google Gemini image editing. Empty key = feature off.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_image_model: str = "gemini-3.1-flash-image"
+    gemini_timeout_seconds: float = 120.0
+
     jwt_secret: SecretStr = SecretStr("dev-only-change-me")
     jwt_ttl_hours: int = 12
     admin_email: str = ""

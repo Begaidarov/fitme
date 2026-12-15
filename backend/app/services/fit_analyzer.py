@@ -67,6 +67,8 @@ def template_context(analysis_like: Any) -> tuple[dict[str, Any], dict[str, Any]
         "inseam": getattr(buyer, "inseam", None),
         "thigh": getattr(buyer, "thigh", None),
         "neck": getattr(buyer, "neck", None),
+        "foot_length": getattr(buyer, "foot_length", None),
+        "foot_width": getattr(buyer, "foot_width", None),
         "reference_item": getattr(buyer, "reference_item", None),
         "gender": GENDER_RU.get(getattr(buyer, "gender", None) or ""),
         "body_type": BODY_TYPE_RU.get(getattr(buyer, "body_type", None) or ""),

@@ -89,7 +89,7 @@ async def test_shoulders_saved_and_validated(client) -> None:
 async def test_garment_type_saved_and_validated(client) -> None:
     product = {"source_url": "https://kaspi.kz/shop/p/x-12345678/"}
     bad = await client.post(
-        "/api/analyses", json={"product": {**product, "garment_type": "shoes"}, "buyer": BUYER}
+        "/api/analyses", json={"product": {**product, "garment_type": "hat"}, "buyer": BUYER}
     )
     assert bad.status_code == 422
     r = await client.post(
@@ -132,6 +132,19 @@ async def test_fit_extras_saved_and_validated(client) -> None:
     buyer = (await client.get(f"/api/analyses/{r.json()['id']}")).json()["buyer"]
     assert (buyer["inseam"], buyer["thigh"], buyer["neck"]) == (80, 55, 39)
     assert buyer["reference_item"] == "Levi's 501, W30 L32"
+
+
+async def test_shoes_saved_and_validated(client) -> None:
+    product = {"source_url": "https://kaspi.kz/shop/p/x-12345678/", "garment_type": "shoes"}
+    for bad in ({"foot_length": 5}, {"foot_length": 40}, {"foot_width": 20}):
+        r = await client.post("/api/analyses", json={"product": product, "buyer": {**BUYER, **bad}})
+        assert r.status_code == 422, bad
+    feet = {"foot_length": 24.56, "foot_width": 9.5}
+    r = await client.post("/api/analyses", json={"product": product, "buyer": {**BUYER, **feet}})
+    assert r.status_code == 201, r.text
+    data = (await client.get(f"/api/analyses/{r.json()['id']}")).json()
+    assert data["product"]["garment_type"] == "shoes"
+    assert (data["buyer"]["foot_length"], data["buyer"]["foot_width"]) == (24.6, 9.5)
 
 
 async def test_link_without_screen_is_enough(client) -> None:

@@ -49,6 +49,7 @@ def test_seed_prompt_renders() -> None:
         {"height_cm": 168, "weight_kg": 60, "chest": 88, "waist": None, "hips": 96,
          "shoulders": 41, "sleeve_length": 60, "gender": "женский", "body_type": "груша",
          "inseam": 78, "thigh": None, "neck": None, "reference_item": "Levi's 501, W28 L32",
+         "foot_length": 24.5, "foot_width": None,
          "usual_size": None,
          "fit_preference": "по фигуре",
          "description": None, "photos_count": 0},
@@ -64,6 +65,10 @@ def test_seed_prompt_renders() -> None:
     assert "Вещь, которая хорошо сидит: Levi's 501, W28 L32" in text
     assert "7. Если покупатель описал вещь" in system_prompt
     assert "Учитывай тип вещи" in system_prompt
+    assert "Стопа: длина 24.5 см, ширина — см" in text
+    assert "8. Обувь подбирай по длине стопы" in system_prompt
+    assert "9. Заполни size_looks" in system_prompt
+    assert "для обуви — стопа и полнота" in system_prompt
 
 
 def test_template_syntax_error() -> None:

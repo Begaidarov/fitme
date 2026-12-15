@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.models import Upload, utcnow
 from app.services.fit_analyzer import run_analysis
+from app.services.try_on import run_try_on
 
 log = logging.getLogger(__name__)
 
@@ -22,8 +23,17 @@ async def analyze(ctx: dict[str, Any], analysis_id: str) -> None:
     )
 
 
+async def try_on(ctx: dict[str, Any], try_on_id: str) -> None:
+    await run_try_on(
+        ctx["sessionmaker"],
+        uuid.UUID(try_on_id),
+        storage=ctx["storage"],
+        editor=ctx["image_editor"],
+    )
+
+
 async def cleanup_expired_uploads(ctx: dict[str, Any]) -> int:
-    """Delete buyer photos (and any file) whose expires_at has passed."""
+    """Delete buyer photos and try-on pictures whose expires_at has passed."""
     maker, storage = ctx["sessionmaker"], ctx["storage"]
     removed = 0
     async with maker() as session:

@@ -37,4 +37,5 @@ async def public_config(session: SessionDep, settings: SettingsDep) -> PublicCon
         required_fields=list(cfg.required_fields or []),
         photo_retention_days=cfg.photo_retention_days,
         max_upload_mb=settings.max_upload_mb,
+        try_on_enabled=bool(settings.gemini_api_key.get_secret_value()),
     )

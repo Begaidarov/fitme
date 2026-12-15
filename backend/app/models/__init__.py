@@ -5,6 +5,7 @@ from app.models.entities import (
     CheckSettings,
     Product,
     PromptTemplate,
+    TryOn,
     Upload,
     utcnow,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "CheckSettings",
     "Product",
     "PromptTemplate",
+    "TryOn",
     "Upload",
     "utcnow",
 ]
