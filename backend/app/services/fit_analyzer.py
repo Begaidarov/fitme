@@ -35,6 +35,17 @@ PUBLIC_ERRORS = {
 }
 
 
+# Added when the link could not be read (the shop refuses automated requests, or it is down).
+PAGE_UNAVAILABLE_NOTE = (
+    "<product_page_unavailable>Страницу товара по ссылке открыть не удалось: магазин не "
+    "отдал её сервису. Ты не видел карточку товара. Не советуй покупателю самому изучить "
+    "карточку как главный шаг. Сделай вывод по тому, что есть (название товара в ссылке, "
+    "скрины, данные покупателя), и в missing_data первым пунктом попроси: «У товара нет: "
+    "мы не смогли открыть страницу магазина — пришлите скрин таблицы размеров и блока о "
+    "посадке (Size & Fit, рост модели и её размер)».</product_page_unavailable>"
+)
+
+
 @dataclass
 class Outcome:
     result: FitResult | None
@@ -218,6 +229,8 @@ async def run_analysis(
             return
 
         page = await product_page.fetch(analysis.product.source_url)
+        if page is None and analysis.product.source_url:
+            user_text = f"{PAGE_UNAVAILABLE_NOTE}\n\n{user_text}"
         if page is not None:
             user_text = f"{page.as_prompt_block()}\n\n{user_text}"
             images += await page_photos(page)

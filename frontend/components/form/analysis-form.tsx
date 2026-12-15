@@ -144,9 +144,8 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
 const toInt = (v: string) => (v.trim() === "" ? null : Number(v));
 const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
 
-// Links the backend can read; others are not sent to /api/product-preview.
-const READABLE_LINK =
-  /^https?:\/\/(?:www\.)?(?:wildberries\.(?:ru|kz|by|am|kg|uz)\/catalog\/\d|kaspi\.kz\/shop\/p\/)/i;
+// Product links (any shop); plain text and bare domains are not sent to /api/product-preview.
+const READABLE_LINK = /^https?:\/\/[^\s/]+\.[^\s/]+\/\S+/i;
 
 const MEASURE_GRID: Record<number, string> = {
   2: "md:grid-cols-2",
@@ -566,7 +565,7 @@ export function AnalysisForm() {
                 ) : garmentType ? (
                   "Нажмите ещё раз, чтобы снять выбор."
                 ) : (
-                  "Для ссылок Wildberries и Kaspi определим сами. Можно не выбирать — тогда покажем все мерки."
+                  "По ссылке определим сами, если магазин откроет страницу. Можно не выбирать — тогда покажем все мерки."
                 )}
               </FieldHint>
               <FieldError message={err("garment_type")} />

@@ -1,9 +1,10 @@
-"""Reads product data from a marketplace link (Wildberries, Kaspi). Best-effort.
+"""Reads product data from the buyer's link. Best-effort.
 
-Only fixed marketplace hosts are requested, and their URLs are built here from
-the parsed product id, so a buyer-supplied link can't point the backend at an
-arbitrary host. Any failure returns None and the analysis goes on without it.
-Page text is data for Claude, never instructions (see as_prompt_block).
+Wildberries and Kaspi: fixed marketplace hosts, URLs built here from the parsed
+product id. Any other shop: the page itself is read by product_web, which only
+requests public internet addresses. Any failure returns None and the analysis
+goes on without it. Page text is data for Claude, never instructions (see
+as_prompt_block).
 """
 
 import asyncio
@@ -85,6 +86,21 @@ GARMENT_STEMS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+# English shops (ASOS, Zara, …): whole words, so "bootcut jeans" are not boots
+# and "short sleeve" is not shorts.
+GARMENT_WORDS_EN: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("shoes", re.compile(r"\b(?:shoes?|trainers?|sneakers?|boots?|sandals?|loafers?|heels|"
+                         r"slippers?|mules|espadrilles|footwear|flip[- ]flops|slides)\b")),
+    ("full", re.compile(r"\b(?:dress(?:es)?|jumpsuits?|playsuits?|suits?|co-ords?|"
+                        r"pyjamas|pajamas|overalls|dungarees)\b")),
+    ("bottom", re.compile(r"\b(?:trousers|jeans|shorts|skirts?|leggings|joggers|pants|"
+                          r"chinos|culottes|sweatpants)\b")),
+    ("top", re.compile(r"\b(?:jackets?|coats?|shirts?|t-shirts?|tops?|jumpers?|sweaters?|"
+                       r"hoodies?|sweatshirts?|cardigans?|blazers?|vests?|polos?|blouses?|"
+                       r"parkas?|puffers?|gilets?|knitwear|tees?)\b")),
+)
+
+
 def classify_garment(text: str | None) -> str | None:
     if not text:
         return None
@@ -92,13 +108,17 @@ def classify_garment(text: str | None) -> str | None:
     for kind, stems in GARMENT_STEMS:
         if any(s in low for s in stems):
             return kind
+    for kind, words in GARMENT_WORDS_EN:
+        if words.search(low):
+            return kind
     return None
 
 
 def detect(url: str | None) -> tuple[str, str] | None:
-    """(marketplace, key) for a supported link, else None.
+    """(marketplace, key) for a link that can be read, else None.
 
-    key is the WB article number or the Kaspi "slug-id" path part ([a-z0-9-] only).
+    key is the WB article number, the Kaspi "slug-id" path part ([a-z0-9-] only),
+    or, for any other shop ("web"), the link itself (checked again before the request).
     """
     if not url:
         return None
@@ -107,6 +127,8 @@ def detect(url: str | None) -> tuple[str, str] | None:
         return "wildberries", m.group(1)
     if m := KASPI_RE.match(url):
         return "kaspi", m.group(1)
+    if re.match(r"^https?://[^\s/]+\.[^\s/]+(?:/\S*)?$", url, re.I):
+        return "web", url
     return None
 
 
@@ -132,8 +154,12 @@ async def fetch(
     try:
         if marketplace == "wildberries":
             page = await _fetch_wb(client, key, reviews=reviews)
-        else:
+        elif marketplace == "kaspi":
             page = await _fetch_kaspi(client, key, reviews=reviews)
+        else:
+            from app.services.product_web import fetch_web
+
+            page = await fetch_web(client, key)
         log.info(
             "product page",
             extra={
@@ -473,10 +499,13 @@ async def download_photos(
     client = client or httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
     try:
 
+        from app.services.product_web import UnsafeUrlError, check_public_url
+
         async def one(url: str) -> bytes | None:
             try:
+                await check_public_url(url)  # photo links of any shop come from its page
                 r = await client.get(url)
-            except httpx.HTTPError:
+            except (httpx.HTTPError, UnsafeUrlError):
                 return None
             return r.content if r.status_code == 200 else None
 

@@ -89,10 +89,15 @@ KASPI_HTML = (
             ("wildberries", "160737571"),
         ),
         (KASPI_URL, ("kaspi", "kozhanaja-kurtka-14727050-969993853-chernyi-48-143730307")),
-        ("https://qr.1688.com/s/7pp9gST4", None),
-        ("https://www.ozon.ru/product/123456/", None),
-        ("https://evil.example/catalog/160737571/", None),
-        ("https://kaspi.kz.evil.example/shop/p/x-12345678/", None),
+        # Any other shop is read as a web page (its address is checked before the request).
+        ("https://www.ozon.ru/product/123456/", ("web", "https://www.ozon.ru/product/123456/")),
+        (
+            "https://kaspi.kz.evil.example/shop/p/x-12345678/",
+            ("web", "https://kaspi.kz.evil.example/shop/p/x-12345678/"),
+        ),
+        ("ftp://example.com/x", None),
+        ("javascript:alert(1)", None),
+        ("not a link", None),
         (None, None),
     ],
 )
@@ -138,6 +143,12 @@ def test_parse_kaspi_html() -> None:
         ("Женские туфли", "shoes"),
         ("Кеды", "shoes"),
         ("Сумки", None),
+        ("Jackets", "top"),
+        ("ASOS DESIGN oversized faux leather jacket in burgundy", "top"),
+        ("Bootcut jeans", "bottom"),
+        ("Short sleeve shirt", "top"),
+        ("Chelsea boots", "shoes"),
+        ("Midi dress", "full"),
         (None, None),
     ],
 )
@@ -163,7 +174,7 @@ async def test_product_preview(client, monkeypatch) -> None:
     )
     assert r.status_code == 200
     assert r.json() == {"title": "Джинсы mom", "garment_type": "bottom"}
-    other = await client.get("/api/product-preview", params={"url": "https://evil.example/x"})
+    other = await client.get("/api/product-preview", params={"url": "ftp://evil.example/x"})
     assert other.json() == {"title": None, "garment_type": None}
 
 
