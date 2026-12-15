@@ -227,9 +227,9 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
               className="mt-0.5 size-4 shrink-0 accent-secondary"
             />
             <span>
-              Согласен(на) на обработку фото: оно будет отправлено в сервис генерации изображений
-              Google Gemini и удалено у нас через {config.photo_retention_days} дн. вместе с
-              результатом.{" "}
+              Согласен(на) на обработку фото: оно будет отправлено в сервис генерации изображений{" "}
+              {config.try_on_provider === "gemini" ? "Google Gemini" : "OpenAI"} и удалено у нас
+              через {config.photo_retention_days} дн. вместе с результатом.{" "}
               <Link href="/privacy" className="underline">
                 Подробнее
               </Link>

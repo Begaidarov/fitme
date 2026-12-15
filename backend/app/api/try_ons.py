@@ -25,7 +25,7 @@ async def create_try_on(
     redis: RedisDep,
     queue: QueueDep,
 ) -> AnalysisCreated:
-    if not settings.gemini_api_key.get_secret_value():
+    if settings.try_on_provider is None:
         raise HTTPException(503, "Примерка пока недоступна")
     analysis = await session.get(Analysis, analysis_id)
     if analysis is None:
@@ -47,7 +47,7 @@ async def create_try_on(
         size=body.size.strip(),
         photo_id=body.photo_id,
         status="queued",
-        model=settings.gemini_image_model,
+        model=settings.try_on_model,
         consent_at=utcnow(),
     )
     session.add(try_on)

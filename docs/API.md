@@ -7,13 +7,13 @@
 | Метод | Путь | Тело / ответ |
 | --- | --- | --- |
 | GET | `/api/health` | `{status, postgres, redis}`; 503, если что-то недоступно |
-| GET | `/api/config` | `{max_screens, max_photos, required_fields, photo_retention_days, max_upload_mb, try_on_enabled}` (`try_on_enabled` — задан `GEMINI_API_KEY`) |
+| GET | `/api/config` | `{max_screens, max_photos, required_fields, photo_retention_days, max_upload_mb, try_on_enabled, try_on_provider}` (`openai`, если задан `OPENAI_API_KEY`, иначе `gemini` при `GEMINI_API_KEY`, иначе примерка выключена) |
 | POST | `/api/uploads` | multipart: `file`, `kind` = `product_screen` \| `buyer_photo` → 201 `{id, kind, width, height, size}`; 413 / 415 / 429 |
 | GET | `/api/product-preview?url=` | тип вещи по ссылке Wildberries / Kaspi → `{title, garment_type}` (`null`, если ссылку не прочитать); 60 запросов в час с IP |
 | POST | `/api/analyses` | `{product: {source_url?, screen_ids[], size_text?, characteristics: {composition?, fit?, length?}, details?, garment_type? (top\|bottom\|full\|shoes)}, buyer: {height_cm, weight_kg, chest?, waist?, hips?, shoulders? (ширина плеч, см), sleeve_length? (длина рукава, см), inseam? (длина ног по внутреннему шву, 50–110), thigh? (обхват бедра одной ноги, 35–90), neck? (обхват шеи, 28–55), foot_length? (длина стопы, 12–35, до 0,1 см), foot_width? (ширина стопы, 5–14), reference_item? (вещь, которая хорошо сидит, до 300 символов), gender? (female\|male), body_type? (hourglass\|trapezoid\|rectangle\|pear\|inverted_triangle\|apple; у мужчин pear = «треугольник», apple = «овал»), usual_size?, fit_preference? (tight\|regular\|loose\|oversize), description?, photo_ids[], consent}}` → 201 `{id, status}` (`done` сразу, если ответ взят из кеша) |
 | GET | `/api/analyses/{id}` | `{id, status, created_at, result: FitResult\|null, error, feedback, product{…}, buyer{…}, try_on_sizes: [{size, summary}]}` |
 | POST | `/api/analyses/{id}/feedback` | `{value: "up"\|"down"}` → 204 |
-| POST | `/api/analyses/{id}/try-ons` | `{size, photo_id (upload kind buyer_photo), consent: true}` → 201 `{id, status}`; 503 без `GEMINI_API_KEY`, 409 пока анализ не готов, 422 размер не из `try_on_sizes`; 10 в час с IP |
+| POST | `/api/analyses/{id}/try-ons` | `{size, photo_id (upload kind buyer_photo), consent: true}` → 201 `{id, status}`; 503 без ключа OpenAI или Gemini, 409 пока анализ не готов, 422 размер не из `try_on_sizes`; 10 в час с IP |
 | GET | `/api/try-ons/{id}` | `{id, status, size, fit_summary, image_url\|null, error}` |
 | GET | `/api/try-ons/{id}/image` | JPEG примерки (`Cache-Control: private`); 404 после удаления по сроку хранения |
 

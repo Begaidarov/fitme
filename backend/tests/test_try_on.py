@@ -12,9 +12,15 @@ from app.services import product_page
 from app.services.fit_analyzer import run_analysis
 from app.services.image_editor import (
     EditRefusedError,
+    EditRequestError,
     EditUnavailableError,
+    GeminiImageEditor,
+    OpenAIImageEditor,
     build_request,
     extract_image,
+    make_image_editor,
+    openai_error,
+    openai_form,
 )
 from app.services.try_on import build_prompt, find_option, run_try_on, size_options
 from tests.conftest import VALID_RESULT, FakeClaude, png_bytes
@@ -99,7 +105,44 @@ def test_gemini_request_and_response() -> None:
         extract_image({"candidates": [{"finishReason": "IMAGE_SAFETY", "content": {}}]})
 
 
+def test_openai_request_and_errors() -> None:
+    data, files = openai_form(
+        "dress her", [("Photo of the person:", b"p", "image/jpeg"),
+                      ("Store photo of the item:", b"g", "image/png")], "gpt-image-2", "medium")
+    assert data["model"] == "gpt-image-2" and data["quality"] == "medium"
+    assert data["size"] == "1024x1536" and data["output_format"] == "jpeg"
+    assert data["prompt"].startswith("Input image 1: Photo of the person:\n"
+                                     "Input image 2: Store photo of the item:")
+    assert data["prompt"].endswith("dress her")
+    assert [(name, f[1], f[2]) for name, f in files] == [
+        ("image[]", b"p", "image/jpeg"), ("image[]", b"g", "image/png")]
+
+    blocked = {"error": {"type": "image_generation_user_error", "code": "moderation_blocked"}}
+    assert isinstance(openai_error(400, blocked), EditRefusedError)
+    assert isinstance(openai_error(429, {"error": {"code": "rate_limit_exceeded"}}),
+                      EditUnavailableError)
+    assert isinstance(openai_error(429, {"error": {"code": "insufficient_quota"}}),
+                      EditRequestError)
+    assert isinstance(openai_error(503, None), EditUnavailableError)
+    assert isinstance(openai_error(401, {"error": {"message": "bad key"}}), EditRequestError)
+
+
+def test_provider_choice(settings) -> None:
+    assert settings.try_on_provider is None and make_image_editor(settings) is None
+    settings.gemini_api_key = SecretStr("g")
+    assert isinstance(make_image_editor(settings), GeminiImageEditor)
+    settings.openai_api_key = SecretStr("o")  # OpenAI wins when both are set
+    assert isinstance(make_image_editor(settings), OpenAIImageEditor)
+    assert settings.try_on_model == "gpt-image-2"
+
+
 # ---------- API + worker ----------
+
+
+async def test_openai_config(client, settings) -> None:
+    settings.openai_api_key = SecretStr("o")
+    cfg = (await client.get("/api/config")).json()
+    assert cfg["try_on_enabled"] is True and cfg["try_on_provider"] == "openai"
 
 
 async def test_disabled_without_key(client, maker, storage, redis) -> None:

@@ -166,11 +166,14 @@ async def run_try_on(
     try_on_id: uuid.UUID,
     *,
     storage: Storage,
-    editor: ImageEditor,
+    editor: ImageEditor | None,
 ) -> None:
     async with maker() as session:
         try_on = await session.get(TryOn, try_on_id)
         if try_on is None or try_on.status not in ("queued", "processing"):
+            return
+        if editor is None:  # the key was removed after the job was queued
+            await _fail(session, try_on, "internal", "no image editor configured")
             return
         try_on.status = "processing"
         await session.commit()

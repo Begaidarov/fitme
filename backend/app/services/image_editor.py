@@ -1,4 +1,4 @@
-"""Image editing for the virtual try-on (Google Gemini image models over REST)."""
+"""Image editing for the virtual try-on: OpenAI GPT image or Google Gemini, over REST."""
 
 import base64
 from typing import Any, Protocol
@@ -50,6 +50,91 @@ def extract_image(payload: dict[str, Any]) -> bytes:
         candidates = payload.get("candidates") or [{}]
         reason = candidates[0].get("finishReason")
     raise EditRefusedError(str(reason or "no image in the answer"))
+
+
+OPENAI_URL = "https://api.openai.com/v1/images/edits"
+
+
+def openai_form(
+    prompt: str, images: list[tuple[str, bytes, str]], model: str, quality: str
+) -> tuple[dict[str, str], list[tuple[str, tuple[str, bytes, str]]]]:
+    """Multipart fields for /v1/images/edits. Labels go into the prompt (files have no captions)."""
+    order = "\n".join(f"Input image {n}: {label}" for n, (label, _, _) in enumerate(images, 1))
+    data = {
+        "model": model,
+        "prompt": f"{order}\n\n{prompt}",
+        "quality": quality,
+        "size": "1024x1536",  # portrait: a person in full height
+        "output_format": "jpeg",
+        "n": "1",
+    }
+    files = [
+        ("image[]", (f"input-{n}.{mime.split('/')[-1]}", raw, mime))
+        for n, (_, raw, mime) in enumerate(images, 1)
+    ]
+    return data, files
+
+
+def openai_error(status: int, payload: Any) -> RuntimeError:
+    err = payload.get("error", {}) if isinstance(payload, dict) else {}
+    code = str(err.get("code") or err.get("type") or "")
+    message = str(err.get("message") or "")[:300]
+    if code == "moderation_blocked" or "safety" in code:
+        return EditRefusedError(code)
+    if status == 429 and code != "insufficient_quota":
+        return EditUnavailableError("status 429")
+    if status >= 500:
+        return EditUnavailableError(f"status {status}")
+    return EditRequestError(f"status {status} {code}: {message}")
+
+
+class OpenAIImageEditor:
+    def __init__(self, api_key: str, model: str, quality: str, timeout: float = 120.0) -> None:
+        self._key = api_key
+        self._model = model
+        self._quality = quality
+        self._timeout = timeout
+
+    async def edit(self, *, prompt: str, images: list[tuple[str, bytes, str]]) -> bytes:
+        data, files = openai_form(prompt, images, self._model, self._quality)
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                r = await client.post(
+                    OPENAI_URL,
+                    data=data,
+                    files=files,
+                    headers={"Authorization": f"Bearer {self._key}"},
+                )
+        except httpx.HTTPError as exc:
+            raise EditUnavailableError(type(exc).__name__) from exc
+        try:
+            payload = r.json()
+        except ValueError:
+            payload = None
+        if r.status_code != 200:
+            raise openai_error(r.status_code, payload)
+        items = (payload or {}).get("data") or []
+        if not items or not items[0].get("b64_json"):
+            raise EditRefusedError("no image in the answer")
+        return base64.b64decode(items[0]["b64_json"])
+
+
+def make_image_editor(settings: Any) -> ImageEditor | None:
+    """The try-on backend chosen by which key is set (OpenAI first)."""
+    if settings.try_on_provider == "openai":
+        return OpenAIImageEditor(
+            settings.openai_api_key.get_secret_value(),
+            settings.openai_image_model,
+            settings.openai_image_quality,
+            settings.gemini_timeout_seconds,
+        )
+    if settings.try_on_provider == "gemini":
+        return GeminiImageEditor(
+            settings.gemini_api_key.get_secret_value(),
+            settings.gemini_image_model,
+            settings.gemini_timeout_seconds,
+        )
+    return None
 
 
 class GeminiImageEditor:

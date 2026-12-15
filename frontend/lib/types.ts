@@ -74,6 +74,7 @@ export interface PublicConfig {
   photo_retention_days: number;
   max_upload_mb: number;
   try_on_enabled?: boolean;
+  try_on_provider?: "openai" | "gemini" | null;
 }
 
 export interface TryOnSize {

@@ -14,7 +14,11 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr = SecretStr("")
     anthropic_timeout_seconds: float = 90.0
 
-    # Virtual try-on: Google Gemini image editing. Empty key = feature off.
+    # Virtual try-on: OpenAI image edits if its key is set, else Google Gemini.
+    # No key at all = the feature is hidden.
+    openai_api_key: SecretStr = SecretStr("")
+    openai_image_model: str = "gpt-image-2"
+    openai_image_quality: Literal["low", "medium", "high", "auto"] = "medium"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_image_model: str = "gemini-3.1-flash-image"
     gemini_timeout_seconds: float = 120.0
@@ -53,6 +57,20 @@ class Settings(BaseSettings):
             if v.startswith(prefix):
                 return "postgresql+asyncpg://" + v[len(prefix) :]
         return v
+
+    @property
+    def try_on_provider(self) -> Literal["openai", "gemini"] | None:
+        if self.openai_api_key.get_secret_value():
+            return "openai"
+        if self.gemini_api_key.get_secret_value():
+            return "gemini"
+        return None
+
+    @property
+    def try_on_model(self) -> str:
+        if self.try_on_provider == "openai":
+            return self.openai_image_model
+        return self.gemini_image_model
 
     @property
     def cors_origins(self) -> list[str]:

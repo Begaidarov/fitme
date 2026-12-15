@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.db import make_sessionmaker
 from app.core.logging import setup_logging
 from app.services.claude_client import AnthropicClaudeClient
-from app.services.image_editor import GeminiImageEditor
+from app.services.image_editor import make_image_editor
 from app.services.storage import make_storage
 from app.workers.tasks import analyze, cleanup_expired_uploads, try_on
 
@@ -29,11 +29,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         _settings.anthropic_api_key.get_secret_value(), _settings.anthropic_timeout_seconds
     )
     ctx["app_redis"] = Redis.from_url(_settings.redis_url)
-    ctx["image_editor"] = GeminiImageEditor(
-        _settings.gemini_api_key.get_secret_value(),
-        _settings.gemini_image_model,
-        _settings.gemini_timeout_seconds,
-    )
+    ctx["image_editor"] = make_image_editor(_settings)  # None if no try-on key is set
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:

@@ -184,6 +184,7 @@ class PublicConfig(BaseModel):
     photo_retention_days: int
     max_upload_mb: int
     try_on_enabled: bool = False
+    try_on_provider: Literal["openai", "gemini"] | None = None  # named in the consent text
 
 
 class TryOnCreate(BaseModel):
