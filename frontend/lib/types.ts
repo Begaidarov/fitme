@@ -165,8 +165,10 @@ export interface AnalysisPublic {
     body_type?: BodyType | null;
     usual_size: string | null;
     fit_preference: FitPreference | null;
+    photos_count?: number;
   };
   try_on_sizes?: TryOnSize[];
+  try_ons?: { id: string; size: string; status: AnalysisStatus }[];
 }
 
 // ---- admin ----

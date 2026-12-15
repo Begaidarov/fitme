@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 
 from app.api.deps import QueueDep, RedisDep, SessionDep, SettingsDep
-from app.models import Analysis, BuyerInput, Product, Upload, utcnow
+from app.models import Analysis, BuyerInput, Product, TryOn, Upload, utcnow
 from app.schemas.analysis import (
     AnalysisCreate,
     AnalysisCreated,
@@ -15,6 +15,7 @@ from app.schemas.analysis import (
     FeedbackIn,
     ProductPreview,
     ProductSummary,
+    TryOnBrief,
     TryOnSize,
 )
 from app.schemas.fit_result import FitResult, render_result_text
@@ -244,6 +245,11 @@ async def _get_analysis(session: SessionDep, analysis_id: uuid.UUID) -> Analysis
 async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisPublic:
     a = await _get_analysis(session, analysis_id)
     result = FitResult.model_validate(a.result_json) if a.result_json else None
+    try_ons = (
+        await session.scalars(
+            select(TryOn).where(TryOn.analysis_id == a.id).order_by(TryOn.created_at.desc())
+        )
+    ).all()
     return AnalysisPublic(
         id=a.id,
         status=a.status,  # type: ignore[arg-type]
@@ -254,6 +260,7 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
         ]
         if result
         else [],
+        try_ons=[TryOnBrief(id=t.id, size=t.size, status=t.status) for t in try_ons],
         error=public_error(a.error) if a.status == "failed" else None,
         feedback=a.feedback,  # type: ignore[arg-type]
         product=ProductSummary(
@@ -282,6 +289,7 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             body_type=a.buyer_input.body_type,  # type: ignore[arg-type]
             usual_size=a.buyer_input.usual_size,
             fit_preference=a.buyer_input.fit_preference,
+            photos_count=len(a.buyer_input.photo_ids or []),
         ),
     )
 

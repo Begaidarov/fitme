@@ -14,7 +14,15 @@ import { cn } from "@/lib/utils";
 type Photo = { preview: string; id?: string; progress: number; error?: string };
 
 /** One generated picture; polls until the worker is done. */
-function TryOnResult({ id, size, onRemove }: { id: string; size: string; onRemove: () => void }) {
+function TryOnResult({
+  id,
+  size,
+  onRemove,
+}: {
+  id: string;
+  size: string;
+  onRemove: () => void;
+}) {
   const { data, error } = useQuery({
     queryKey: ["try-on", id],
     queryFn: () => api.getTryOn(id),
@@ -44,7 +52,9 @@ function TryOnResult({ id, size, onRemove }: { id: string; size: string; onRemov
           />
         ) : failed ? (
           <p role="alert" className="px-6 text-center text-sm text-destructive">
-            {data?.error ?? (error as Error | null)?.message ?? "Не получилось. Попробуйте ещё раз."}
+            {data?.error ??
+              (error as Error | null)?.message ??
+              "Не получилось. Попробуйте ещё раз."}
           </p>
         ) : (
           <span className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
@@ -56,7 +66,9 @@ function TryOnResult({ id, size, onRemove }: { id: string; size: string; onRemov
       <figcaption className="flex flex-col gap-1">
         <span className="text-sm font-bold">Размер {size}</span>
         {data?.fit_summary && (
-          <span className="text-[13px] leading-normal text-body-2">{data.fit_summary}</span>
+          <span className="text-[13px] leading-normal text-body-2">
+            {data.fit_summary}
+          </span>
         )}
       </figcaption>
     </figure>
@@ -64,16 +76,54 @@ function TryOnResult({ id, size, onRemove }: { id: string; size: string; onRemov
 }
 
 export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
-  const { data: config } = useQuery({ queryKey: ["config"], queryFn: api.config });
+  const { data: config } = useQuery({
+    queryKey: ["config"],
+    queryFn: api.config,
+  });
   const sizes: TryOnSize[] = analysis.try_on_sizes ?? [];
   const [size, setSize] = useState(sizes[0]?.size ?? "");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string>();
-  const [results, setResults] = useState<{ id: string; size: string }[]>([]);
+  const [results, setResults] = useState<{ id: string; size: string }[]>(() =>
+    (analysis.try_ons ?? []).map((t) => ({ id: t.id, size: t.size })),
+  );
   const fileInput = useRef<HTMLInputElement>(null);
   const consentId = useId();
+  // The photo from the form (consented there); a new upload here replaces it.
+  const formPhoto = (analysis.buyer.photos_count ?? 0) > 0;
+  const enabled = Boolean(config?.try_on_enabled) && sizes.length > 0;
+  const autoStarted = useRef(false);
+  const firstSize = sizes[0]?.size;
+
+  const addResult = (id: string, s: string) =>
+    setResults((r) =>
+      r.some((x) => x.id === id) ? r : [{ id, size: s }, ...r],
+    );
+
+  // With a photo in the form, the recommended size is tried on right away. The server
+  // returns the same try-on when the page is opened again, so this never pays twice.
+  useEffect(() => {
+    if (
+      autoStarted.current ||
+      !enabled ||
+      !formPhoto ||
+      !firstSize ||
+      (analysis.try_ons ?? []).length
+    )
+      return;
+    autoStarted.current = true;
+    const first = firstSize;
+    api
+      .createTryOn(analysis.id, { size: first, consent: true })
+      .then((created) => addResult(created.id, first))
+      .catch((e: unknown) =>
+        setFormError(
+          e instanceof ApiError ? e.message : "Не получилось начать примерку.",
+        ),
+      );
+  }, [enabled, formPhoto, analysis.id, analysis.try_ons, firstSize]);
 
   const preview = photo?.preview;
   useEffect(
@@ -83,7 +133,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
     [preview],
   );
 
-  if (!config?.try_on_enabled || sizes.length === 0) return null;
+  if (!config || !enabled) return null;
   const chosen = sizes.find((s) => s.size === size) ?? sizes[0];
   const maxMb = config.max_upload_mb;
 
@@ -98,34 +148,49 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
     setPhoto(next);
     try {
       const out = await api.upload(file, "buyer_photo", (progress) =>
-        setPhoto((p) => (p && p.preview === next.preview ? { ...p, progress } : p)),
+        setPhoto((p) =>
+          p && p.preview === next.preview ? { ...p, progress } : p,
+        ),
       );
-      setPhoto((p) => (p && p.preview === next.preview ? { ...p, id: out.id, progress: 100 } : p));
+      setPhoto((p) =>
+        p && p.preview === next.preview
+          ? { ...p, id: out.id, progress: 100 }
+          : p,
+      );
     } catch (e) {
-      const message = e instanceof ApiError ? e.message : "Не удалось загрузить фото";
-      setPhoto((p) => (p && p.preview === next.preview ? { ...p, error: message } : p));
+      const message =
+        e instanceof ApiError ? e.message : "Не удалось загрузить фото";
+      setPhoto((p) =>
+        p && p.preview === next.preview ? { ...p, error: message } : p,
+      );
     }
   }
 
   async function start() {
-    if (!photo?.id || !consent || !chosen) return;
+    if (!chosen) return;
+    if (photo ? !photo.id || !consent : !formPhoto) return;
     setBusy(true);
     setFormError(undefined);
     try {
-      const created = await api.createTryOn(analysis.id, {
-        size: chosen.size,
-        photo_id: photo.id,
-        consent,
-      });
-      setResults((r) => [{ id: created.id, size: chosen.size }, ...r]);
+      const created = await api.createTryOn(
+        analysis.id,
+        photo?.id
+          ? { size: chosen.size, photo_id: photo.id, consent }
+          : { size: chosen.size, consent: true },
+      );
+      addResult(created.id, chosen.size);
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Не получилось. Попробуйте ещё раз.");
+      setFormError(
+        e instanceof ApiError
+          ? e.message
+          : "Не получилось. Попробуйте ещё раз.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  const ready = Boolean(photo?.id) && consent && !busy;
+  const ready = !busy && (photo ? Boolean(photo.id) && consent : formPhoto);
 
   return (
     <section
@@ -133,22 +198,33 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
       className="flex flex-col gap-5 rounded-[14px] border border-border p-5 md:gap-6 md:p-9"
     >
       <div className="flex flex-col gap-1.5">
-        <h2 id="try-on-title" className="text-xl font-extrabold uppercase tracking-tight md:text-[28px]">
+        <h2
+          id="try-on-title"
+          className="text-xl font-extrabold uppercase tracking-tight md:text-[28px]"
+        >
           Примерить на себе
         </h2>
         <p className="max-w-[680px] text-sm leading-relaxed text-body-2 md:text-[15px]">
-          Загрузите своё фото — покажем, как вещь сядет именно на вас в выбранном размере. Если
-          она будет велика, мала или коротка, это будет видно на картинке.
+          Загрузите своё фото — покажем, как вещь сядет именно на вас в
+          выбранном размере. Если она будет велика, мала или коротка, это будет
+          видно на картинке.
         </p>
       </div>
 
       <div className="flex flex-col gap-6 md:flex-row">
         <div className="flex flex-col gap-5 md:w-[340px] md:shrink-0">
           <div>
-            <span id="try-size-label" className="mb-2 block text-[13px] font-semibold">
+            <span
+              id="try-size-label"
+              className="mb-2 block text-[13px] font-semibold"
+            >
               Размер
             </span>
-            <div role="radiogroup" aria-labelledby="try-size-label" className="flex flex-wrap gap-2">
+            <div
+              role="radiogroup"
+              aria-labelledby="try-size-label"
+              className="flex flex-wrap gap-2"
+            >
               {sizes.map((s) => {
                 const on = s.size === chosen?.size;
                 return (
@@ -170,11 +246,15 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                 );
               })}
             </div>
-            {chosen && <FieldHint className="text-[13px]">{chosen.summary}</FieldHint>}
+            {chosen && (
+              <FieldHint className="text-[13px]">{chosen.summary}</FieldHint>
+            )}
           </div>
 
           <div>
-            <span className="mb-2 block text-[13px] font-semibold">Ваше фото</span>
+            <span className="mb-2 block text-[13px] font-semibold">
+              Ваше фото
+            </span>
             <input
               ref={fileInput}
               type="file"
@@ -194,10 +274,17 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
             >
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-                <img src={photo.preview} alt="" className="h-20 w-15 shrink-0 rounded object-cover" />
+                <img
+                  src={photo.preview}
+                  alt=""
+                  className="h-20 w-15 shrink-0 rounded object-cover"
+                />
               ) : (
                 <span className="flex h-20 w-15 shrink-0 items-center justify-center rounded bg-ghost">
-                  <ImagePlus className="size-6 text-muted-foreground" aria-hidden="true" />
+                  <ImagePlus
+                    className="size-6 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </span>
               )}
               <span className="flex flex-col gap-0.5 text-sm">
@@ -208,7 +295,9 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                       : photo.id
                         ? "Фото загружено — заменить"
                         : `Загружаем… ${photo.progress}%`
-                    : "Выбрать фото"}
+                    : formPhoto
+                      ? "Фото из анкеты — заменить"
+                      : "Выбрать фото"}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   В полный рост, один человек, облегающая одежда, хороший свет
@@ -218,26 +307,37 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
             <FieldError message={photo?.error} />
           </div>
 
-          <label htmlFor={consentId} className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-body-2">
-            <input
-              id={consentId}
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-secondary"
-            />
-            <span>
-              Согласен(на) на обработку фото: оно будет отправлено в сервис генерации изображений{" "}
-              {config.try_on_provider === "gemini" ? "Google Gemini" : "OpenAI"} и удалено у нас
-              через {config.photo_retention_days} дн. вместе с результатом.{" "}
-              <Link href="/privacy" className="underline">
-                Подробнее
-              </Link>
-            </span>
-          </label>
+          {photo && (
+            <label
+              htmlFor={consentId}
+              className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-body-2"
+            >
+              <input
+                id={consentId}
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-secondary"
+              />
+              <span>
+                Согласен(на) на обработку фото: оно будет отправлено в сервис
+                генерации изображений{" "}
+                {config.try_on_provider === "gemini"
+                  ? "Google Gemini"
+                  : "OpenAI"}{" "}
+                и удалено у нас через {config.photo_retention_days} дн. вместе с
+                результатом.{" "}
+                <Link href="/privacy" className="underline">
+                  Подробнее
+                </Link>
+              </span>
+            </label>
+          )}
 
           <Button size="lg" disabled={!ready} onClick={() => void start()}>
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {busy ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : null}
             Примерить размер {chosen?.size}
           </Button>
           <FieldError message={formError} />
@@ -252,13 +352,16 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                     key={r.id}
                     id={r.id}
                     size={r.size}
-                    onRemove={() => setResults((all) => all.filter((x) => x.id !== r.id))}
+                    onRemove={() =>
+                      setResults((all) => all.filter((x) => x.id !== r.id))
+                    }
                   />
                 ))}
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Картинку рисует ИИ по нашему расчёту посадки — это наглядный ориентир, а не
-                фотография. Примерьте два размера, чтобы сравнить.
+                Картинку рисует ИИ по нашему расчёту посадки — это наглядный
+                ориентир, а не фотография. Примерьте два размера, чтобы
+                сравнить.
               </p>
             </div>
           ) : (

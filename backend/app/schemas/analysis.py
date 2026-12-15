@@ -150,6 +150,7 @@ class BuyerSummary(BaseModel):
     usual_size: str | None
     reference_item: str | None = None
     fit_preference: str | None
+    photos_count: int = 0
 
 
 class TryOnSize(BaseModel):
@@ -171,6 +172,7 @@ class AnalysisPublic(BaseModel):
     product: ProductSummary
     buyer: BuyerSummary
     try_on_sizes: list[TryOnSize] = Field(default_factory=list)
+    try_ons: list["TryOnBrief"] = Field(default_factory=list)  # newest first
 
 
 class FeedbackIn(BaseModel):
@@ -189,8 +191,16 @@ class PublicConfig(BaseModel):
 
 class TryOnCreate(BaseModel):
     size: str = Field(min_length=1, max_length=64)
-    photo_id: uuid.UUID
+    # A new photo needs its own consent; without one the photo from the form is used
+    # (consented together with the analysis).
+    photo_id: uuid.UUID | None = None
     consent: bool = False
+
+
+class TryOnBrief(BaseModel):
+    id: uuid.UUID
+    size: str
+    status: str
 
 
 class TryOnPublic(BaseModel):
@@ -200,3 +210,6 @@ class TryOnPublic(BaseModel):
     fit_summary: str | None
     image_url: str | None
     error: str | None
+
+
+AnalysisPublic.model_rebuild()  # resolves the TryOnBrief forward reference

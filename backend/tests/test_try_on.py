@@ -6,7 +6,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from app.models import Analysis, Upload, utcnow
+from app.models import Analysis, TryOn, Upload, utcnow
 from app.schemas.fit_result import FitResult
 from app.services import product_page
 from app.services.fit_analyzer import run_analysis
@@ -205,6 +205,35 @@ async def test_full_flow(client, maker, storage, redis, queue, enabled) -> None:
     async with maker() as s:
         saved = await s.scalar(select(Upload).where(Upload.kind == "try_on_result"))
         assert saved is not None and saved.expires_at is not None
+
+
+async def test_photo_from_the_form(client, maker, storage, redis, queue, enabled) -> None:
+    photo_id = await upload(client, "buyer_photo")
+    r = await client.post("/api/analyses", json={
+        "product": {"size_text": "M 92"},
+        "buyer": {**BUYER, "photo_ids": [photo_id], "consent": True},
+    })
+    analysis_id = r.json()["id"]
+    await run_analysis(maker, uuid.UUID(analysis_id), storage=storage,
+                       claude=FakeClaude([RESULT_WITH_LOOKS]), redis=redis)
+    url = f"/api/analyses/{analysis_id}/try-ons"
+
+    first = await client.post(url, json={"size": "M"})  # no photo_id: the form photo
+    assert first.status_code == 201, first.text
+    again = await client.post(url, json={"size": "M"})  # page reopened: no second charge
+    assert again.json()["id"] == first.json()["id"]
+    assert [j for j in queue.jobs if j[0] == "try_on"] == [("try_on", (first.json()["id"],))]
+    async with maker() as s:
+        t = await s.get(TryOn, uuid.UUID(first.json()["id"]))
+        assert str(t.photo_id) == photo_id
+
+    data = (await client.get(f"/api/analyses/{analysis_id}")).json()
+    assert data["buyer"]["photos_count"] == 1
+    assert [(t["size"], t["status"]) for t in data["try_ons"]] == [("M", "queued")]
+
+    other = await done_analysis(client, maker, storage, redis)  # made without a photo
+    r = await client.post(f"/api/analyses/{other}/try-ons", json={"size": "M"})
+    assert r.status_code == 422 and "Загрузите фото" in r.text
 
 
 async def test_product_page_photos_preferred(client, maker, storage, redis, enabled,

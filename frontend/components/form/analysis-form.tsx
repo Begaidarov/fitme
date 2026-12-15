@@ -28,6 +28,7 @@ import type { AnalysisCreate, FitPreference, GarmentType, Measure, PublicConfig 
 import { cn } from "@/lib/utils";
 
 import { BodyTypePicker } from "./body-type-picker";
+import { PhotoConsent, PhotoField } from "./photo-field";
 import { MeasureGuide } from "./measure-guide";
 import { UploadGrid } from "./upload-grid";
 import { useUploads } from "./use-uploads";
@@ -157,6 +158,10 @@ export function AnalysisForm() {
   const router = useRouter();
   const { data: config = DEFAULT_CONFIG } = useQuery({ queryKey: ["config"], queryFn: api.config });
   const screens = useUploads("product_screen", config.max_screens, config.max_upload_mb);
+  const photo = useUploads("buyer_photo", 1, config.max_upload_mb);
+  const photoItem = photo.items[0];
+  const [photoConsent, setPhotoConsent] = useState(false);
+  const [photoError, setPhotoError] = useState<string>();
   const productRequired = config.required_fields.includes("screens_or_size_text");
   const [screensError, setScreensError] = useState<string>();
   const [formError, setFormError] = useState<string>();
@@ -243,8 +248,13 @@ export function AnalysisForm() {
     setFormError(undefined);
     setScreensError(undefined);
 
-    if (screens.busy) {
+    setPhotoError(undefined);
+    if (screens.busy || photo.busy) {
       setFormError("Дождитесь окончания загрузки файлов");
+      return;
+    }
+    if (photo.ids.length && !photoConsent) {
+      setPhotoError("Отметьте согласие на обработку фото или уберите фото");
       return;
     }
     // The item must be identified: a link is enough, screens are optional extras.
@@ -291,8 +301,8 @@ export function AnalysisForm() {
         usual_size: orNull(values.usual_size),
         fit_preference: (values.fit_preference || null) as FitPreference | null,
         description: orNull(values.description),
-        photo_ids: [],
-        consent: false,
+        photo_ids: photo.ids,
+        consent: photo.ids.length > 0 && photoConsent,
       },
     };
 
@@ -309,7 +319,10 @@ export function AnalysisForm() {
         let mapped = false;
         for (const [path, msg] of Object.entries(err.fieldErrors)) {
           const field = FIELD_MAP[path];
-          if (field === "screens") setScreensError(msg);
+          if (path === "buyer.photo_ids" || path === "buyer.consent") {
+            setPhotoError(msg);
+            mapped = true;
+          } else if (field === "screens") setScreensError(msg);
           else if (field) setError(field, { message: msg });
           mapped ||= Boolean(field);
         }
@@ -404,7 +417,23 @@ export function AnalysisForm() {
           </div>
 
           <div className="flex min-w-0 flex-col gap-6 md:flex-[999_1_640px] md:gap-7 md:rounded-lg md:bg-white md:p-10">
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4">
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
+              <div className="col-span-2 md:col-span-1">
+                <PhotoField
+                  item={photoItem}
+                  onPick={(files) => {
+                    if (photoItem) photo.remove(photoItem.key);
+                    photo.add(files);
+                    setPhotoError(undefined);
+                  }}
+                  onRemove={() => {
+                    if (photoItem) photo.remove(photoItem.key);
+                    setPhotoConsent(false);
+                    setPhotoError(undefined);
+                  }}
+                  error={photoError}
+                />
+              </div>
               <div>
                 <Label htmlFor="height_cm">
                   Рост, см <span className="text-primary">*</span>
@@ -472,6 +501,18 @@ export function AnalysisForm() {
                   </span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
+              </div>
+              <div className="col-span-2 md:col-span-4">
+                <PhotoConsent
+                  hasPhoto={Boolean(photoItem && photoItem.status !== "error")}
+                  consent={photoConsent}
+                  onConsent={(v) => {
+                    setPhotoConsent(v);
+                    if (v) setPhotoError(undefined);
+                  }}
+                  provider={config.try_on_provider}
+                  retentionDays={config.photo_retention_days}
+                />
               </div>
             </div>
 

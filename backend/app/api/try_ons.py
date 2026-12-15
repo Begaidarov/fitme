@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from sqlalchemy import select
 
 from app.api.analyses import _check_uploads, _validation_error
 from app.api.deps import QueueDep, RedisDep, SessionDep, SettingsDep, StorageDep
@@ -32,11 +33,36 @@ async def create_try_on(
         raise HTTPException(404, "Анализ не найден")
     if analysis.status != "done" or not analysis.result_json:
         raise HTTPException(409, "Примерка доступна после подбора размера")
-    if not body.consent:
-        raise _validation_error("consent", "Нужно согласие на обработку фото")
-    if find_option(FitResult.model_validate(analysis.result_json), body.size) is None:
+    option = find_option(FitResult.model_validate(analysis.result_json), body.size)
+    if option is None:
         raise _validation_error("size", "Для этого размера примерка недоступна")
-    await _check_uploads(session, [body.photo_id], "buyer_photo", "photo_id")
+
+    if body.photo_id is not None:
+        if not body.consent:
+            raise _validation_error("consent", "Нужно согласие на обработку фото")
+        await _check_uploads(session, [body.photo_id], "buyer_photo", "photo_id")
+        photo_id = body.photo_id
+    else:
+        # The photo from the form, consented together with the analysis.
+        buyer = analysis.buyer_input
+        form_photos = buyer.photo_ids or []
+        if not form_photos or buyer.consent_at is None:
+            raise _validation_error("photo_id", "Загрузите фото для примерки")
+        photo_id = uuid.UUID(form_photos[0])
+        # The result page starts this one by itself: opening the page again must not pay twice.
+        existing = await session.scalar(
+            select(TryOn).where(
+                TryOn.analysis_id == analysis.id,
+                TryOn.photo_id == photo_id,
+                TryOn.size == option.size,
+                TryOn.status != "failed",
+            )
+        )
+        if existing is not None:
+            return AnalysisCreated(id=existing.id, status=existing.status)
+        upload = await session.get(Upload, photo_id)
+        if upload is None or upload.deleted_at is not None:
+            raise _validation_error("photo_id", "Фото уже удалено — загрузите его ещё раз")
 
     ip = rate_limit.client_ip(request, settings.trust_proxy)
     ident = rate_limit.ip_key(ip, settings.jwt_secret.get_secret_value())
@@ -44,8 +70,8 @@ async def create_try_on(
 
     try_on = TryOn(
         analysis_id=analysis.id,
-        size=body.size.strip(),
-        photo_id=body.photo_id,
+        size=option.size,
+        photo_id=photo_id,
         status="queued",
         model=settings.try_on_model,
         consent_at=utcnow(),
