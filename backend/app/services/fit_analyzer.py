@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
 from app.models import Analysis, Upload, utcnow
-from app.schemas.analysis import BODY_TYPE_RU, FIT_PREFERENCE_RU, GARMENT_TYPE_RU
+from app.schemas.analysis import BODY_TYPE_RU, FIT_PREFERENCE_RU, GARMENT_TYPE_RU, GENDER_RU
 from app.schemas.fit_result import FitResult, render_result_text
 from app.services import product_page
 from app.services.cache import set_cached
@@ -64,6 +64,7 @@ def template_context(analysis_like: Any) -> tuple[dict[str, Any], dict[str, Any]
         "hips": buyer.hips,
         "shoulders": getattr(buyer, "shoulders", None),
         "sleeve_length": getattr(buyer, "sleeve_length", None),
+        "gender": GENDER_RU.get(getattr(buyer, "gender", None) or ""),
         "body_type": BODY_TYPE_RU.get(getattr(buyer, "body_type", None) or ""),
         "usual_size": buyer.usual_size,
         "fit_preference": FIT_PREFERENCE_RU.get(buyer.fit_preference or "", buyer.fit_preference),

@@ -8,7 +8,14 @@ export type Confidence = "high" | "medium" | "low";
 export type FitPreference = "tight" | "regular" | "loose" | "oversize";
 export type AnalysisStatus = "queued" | "processing" | "done" | "failed";
 export type GarmentType = "top" | "bottom" | "full";
-export type BodyType = "hourglass" | "rectangle" | "pear" | "inverted_triangle" | "apple";
+export type Gender = "female" | "male";
+export type BodyType =
+  | "hourglass"
+  | "trapezoid"
+  | "rectangle"
+  | "pear"
+  | "inverted_triangle"
+  | "apple";
 export type Measure = "chest" | "waist" | "hips" | "shoulders" | "sleeve_length";
 
 export interface ProductPreview {
@@ -68,6 +75,7 @@ export interface AnalysisCreate {
     hips?: number | null;
     shoulders?: number | null;
     sleeve_length?: number | null;
+    gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size?: string | null;
     fit_preference?: FitPreference | null;
@@ -100,6 +108,7 @@ export interface AnalysisPublic {
     hips: number | null;
     shoulders?: number | null;
     sleeve_length?: number | null;
+    gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size: string | null;
     fit_preference: FitPreference | null;

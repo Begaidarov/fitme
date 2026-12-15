@@ -22,14 +22,19 @@ GARMENT_TYPE_RU: dict[str, str] = {
     "full": "платье, комбинезон или костюм",
 }
 
-# Self-assessed silhouette picked in the form.
-BodyType = Literal["hourglass", "rectangle", "pear", "inverted_triangle", "apple"]
+Gender = Literal["female", "male"]
+GENDER_RU: dict[str, str] = {"female": "женский", "male": "мужской"}
+
+# Self-assessed silhouette picked in the form. Women: hourglass; men: trapezoid.
+# "pear" is shown to men as "triangle", "apple" as "oval".
+BodyType = Literal["hourglass", "trapezoid", "rectangle", "pear", "inverted_triangle", "apple"]
 BODY_TYPE_RU: dict[str, str] = {
     "hourglass": "песочные часы",
+    "trapezoid": "трапеция",
     "rectangle": "прямоугольник",
-    "pear": "груша",
+    "pear": "груша (треугольник)",
     "inverted_triangle": "перевёрнутый треугольник",
-    "apple": "яблоко",
+    "apple": "яблоко (овал)",
 }
 
 
@@ -73,6 +78,7 @@ class BuyerIn(BaseModel):
     hips: int | None = Field(default=None, ge=40, le=200)
     shoulders: int | None = Field(default=None, ge=28, le=60)  # shoulder width, not girth, cm
     sleeve_length: int | None = Field(default=None, ge=30, le=100)  # shoulder to wrist, cm
+    gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None = Field(default=None, max_length=50)
     fit_preference: FitPreference | None = None
@@ -120,6 +126,7 @@ class BuyerSummary(BaseModel):
     hips: int | None
     shoulders: int | None = None
     sleeve_length: int | None = None
+    gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None
     fit_preference: str | None

@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, ChevronDown, Info, Loader2 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,8 +14,10 @@ import { Button } from "@/components/ui/button";
 import { FieldError, FieldHint, Input, Label, Textarea } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import {
-  BODY_TYPE_LABEL,
+  bodyTypeImage,
+  bodyTypeLabel,
   FIT_PREFERENCES,
+  GENDER_LABEL,
   GARMENT_TYPES,
   MEASURE_LABEL,
   MEASURES_BY_TYPE,
@@ -22,7 +25,6 @@ import {
 import type { AnalysisCreate, FitPreference, GarmentType, Measure, PublicConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { BodyFigure } from "./body-figure";
 import { BodyTypePicker } from "./body-type-picker";
 import { MeasureGuide } from "./measure-guide";
 import { UploadGrid } from "./upload-grid";
@@ -60,7 +62,8 @@ const schema = z.object({
   hips: intField("Бёдра", 40, 200),
   shoulders: intField("Ширина плеч", 28, 60),
   sleeve_length: intField("Длина рукава", 30, 100),
-  body_type: z.enum(["", "hourglass", "rectangle", "pear", "inverted_triangle", "apple"]),
+  gender: z.enum(["", "female", "male"]),
+  body_type: z.enum(["", "hourglass", "trapezoid", "rectangle", "pear", "inverted_triangle", "apple"]),
   usual_size: z.string().max(50),
   fit_preference: z.enum(["", "tight", "regular", "loose", "oversize"]),
   description: z.string().max(2000),
@@ -78,6 +81,7 @@ const EMPTY: FormValues = {
   hips: "",
   shoulders: "",
   sleeve_length: "",
+  gender: "",
   body_type: "",
   usual_size: "",
   fit_preference: "regular",
@@ -95,6 +99,7 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "buyer.hips": "hips",
   "buyer.shoulders": "shoulders",
   "buyer.sleeve_length": "sleeve_length",
+  "buyer.gender": "gender",
   "buyer.body_type": "body_type",
   "buyer.usual_size": "usual_size",
   "buyer.description": "description",
@@ -150,6 +155,7 @@ export function AnalysisForm() {
   const fitPreference = watch("fit_preference");
   const garmentType = watch("garment_type");
   const bodyType = watch("body_type");
+  const gender = watch("gender");
   const sourceUrl = watch("source_url");
   const measures = MEASURES_BY_TYPE[garmentType];
   // Type set from the link; a type the buyer picked by hand is never overwritten.
@@ -238,6 +244,7 @@ export function AnalysisForm() {
         hips: measure("hips"),
         shoulders: measure("shoulders"),
         sleeve_length: measure("sleeve_length"),
+        gender: values.gender || null,
         body_type: values.body_type || null,
         usual_size: orNull(values.usual_size),
         fit_preference: (values.fit_preference || null) as FitPreference | null,
@@ -386,7 +393,7 @@ export function AnalysisForm() {
               </div>
               <div className="col-span-2 md:col-span-1">
                 <span id="body-type-label" className="mb-2 block text-[13px] font-semibold">
-                  Тип фигуры
+                  Пол и тип фигуры
                 </span>
                 <button
                   type="button"
@@ -395,16 +402,31 @@ export function AnalysisForm() {
                   onClick={() => bodyPicker.current?.showModal()}
                   className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-md border border-input bg-white px-3 text-left text-[15px] transition-colors hover:border-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 >
-                  <BodyFigure
-                    type={bodyType || "rectangle"}
-                    arrows={false}
-                    className={cn("h-10 w-auto shrink-0", !bodyType && "opacity-40")}
-                  />
+                  {gender && bodyType ? (
+                    // Head-to-waist crop of the chosen figure.
+                    <span className="h-10 w-8 shrink-0 overflow-hidden" aria-hidden="true">
+                      <Image
+                        src={bodyTypeImage(bodyType, gender)}
+                        alt=""
+                        width={200}
+                        height={380}
+                        className="h-[76px] w-auto max-w-none -translate-x-[4px]"
+                      />
+                    </span>
+                  ) : null}
                   <span
                     id="body-type-value"
-                    className={cn("min-w-0 flex-1 truncate", !bodyType && "text-muted-foreground")}
+                    className={cn(
+                      "min-w-0 flex-1 truncate",
+                      !gender && !bodyType && "text-muted-foreground",
+                    )}
                   >
-                    {bodyType ? BODY_TYPE_LABEL[bodyType] : "Выбрать"}
+                    {[
+                      gender && GENDER_LABEL[gender],
+                      bodyType && bodyTypeLabel(bodyType, gender || null),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Выбрать"}
                   </span>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
@@ -569,8 +591,12 @@ export function AnalysisForm() {
       <MeasureGuide ref={guide} />
       <BodyTypePicker
         ref={bodyPicker}
-        value={bodyType}
-        onChange={(v) => setValue("body_type", v, { shouldDirty: true })}
+        gender={gender}
+        bodyType={bodyType}
+        onChange={(v) => {
+          setValue("gender", v.gender, { shouldDirty: true });
+          setValue("body_type", v.bodyType, { shouldDirty: true });
+        }}
       />
     </form>
   );

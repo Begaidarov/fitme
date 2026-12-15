@@ -107,12 +107,18 @@ async def test_body_type_saved_and_validated(client) -> None:
         "/api/analyses", json={"product": product, "buyer": {**BUYER, "body_type": "banana"}}
     )
     assert bad.status_code == 422
+    bad_gender = await client.post(
+        "/api/analyses", json={"product": product, "buyer": {**BUYER, "gender": "x"}}
+    )
+    assert bad_gender.status_code == 422
     r = await client.post(
-        "/api/analyses", json={"product": product, "buyer": {**BUYER, "body_type": "pear"}}
+        "/api/analyses",
+        json={"product": product, "buyer": {**BUYER, "gender": "male", "body_type": "trapezoid"}},
     )
     assert r.status_code == 201, r.text
     data = (await client.get(f"/api/analyses/{r.json()['id']}")).json()
-    assert data["buyer"]["body_type"] == "pear"
+    assert data["buyer"]["gender"] == "male"
+    assert data["buyer"]["body_type"] == "trapezoid"
 
 
 async def test_link_without_screen_is_enough(client) -> None:

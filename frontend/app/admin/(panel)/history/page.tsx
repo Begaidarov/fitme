@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { api } from "@/lib/api";
 import {
-  BODY_TYPE_LABEL,
+  bodyTypeLabel,
   GARMENT_TYPE_LABEL,
+  GENDER_LABEL,
   shortId,
   VERDICT_CLASS,
   VERDICT_SHORT,
 } from "@/lib/labels";
-import type { AnalysisStatus, BodyType, GarmentType } from "@/lib/types";
+import type { AnalysisStatus, BodyType, GarmentType, Gender } from "@/lib/types";
 import { cn, formatCompact, formatDateTime, formatNumber } from "@/lib/utils";
 
 const STATUS_CLASS: Record<AnalysisStatus, string> = {
@@ -325,7 +326,8 @@ function requestText(product: Record<string, unknown>, buyer: Record<string, unk
     `Обхваты: ${v(buyer.chest)} / ${v(buyer.waist)} / ${v(buyer.hips)}`,
     `Ширина плеч: ${v(buyer.shoulders)}`,
     `Длина рукава: ${v(buyer.sleeve_length)}`,
-    `Тип фигуры: ${buyer.body_type ? (BODY_TYPE_LABEL[buyer.body_type as BodyType] ?? String(buyer.body_type)) : "—"}`,
+    `Пол: ${buyer.gender ? (GENDER_LABEL[buyer.gender as Gender] ?? String(buyer.gender)) : "—"}`,
+    `Тип фигуры: ${buyer.body_type ? bodyTypeLabel(buyer.body_type as BodyType, buyer.gender as Gender | null) : "—"}`,
     `Обычно: ${v(buyer.usual_size)} · посадка: ${v(buyer.fit_preference)}`,
     buyer.description ? `Пожелания: ${String(buyer.description)}` : null,
     `Фото: ${v(buyer.photos_count)}${buyer.consent ? " (согласие есть)" : ""}`,

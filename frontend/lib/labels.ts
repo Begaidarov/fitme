@@ -3,6 +3,7 @@ import type {
   Confidence,
   FitPreference,
   GarmentType,
+  Gender,
   Measure,
   Verdict,
   Zone,
@@ -98,17 +99,39 @@ export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
   "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
 };
 
-export const BODY_TYPES: { value: BodyType; label: string }[] = [
-  { value: "hourglass", label: "Песочные часы" },
-  { value: "rectangle", label: "Прямоугольник" },
-  { value: "pear", label: "Груша" },
-  { value: "inverted_triangle", label: "Перевёрнутый треугольник" },
-  { value: "apple", label: "Яблоко" },
+export const GENDERS: { value: Gender; label: string }[] = [
+  { value: "female", label: "Женский" },
+  { value: "male", label: "Мужской" },
 ];
 
-export const BODY_TYPE_LABEL: Record<BodyType, string> = Object.fromEntries(
-  BODY_TYPES.map((b) => [b.value, b.label]),
-) as Record<BodyType, string>;
+export const GENDER_LABEL: Record<Gender, string> = { female: "Женский", male: "Мужской" };
+
+/** Body types per gender, in the order of the illustration (public/body-types/). */
+export const BODY_TYPES: Record<Gender, { value: BodyType; label: string }[]> = {
+  female: [
+    { value: "inverted_triangle", label: "Перевёрнутый треугольник" },
+    { value: "rectangle", label: "Прямоугольник" },
+    { value: "hourglass", label: "Песочные часы" },
+    { value: "apple", label: "Яблоко" },
+    { value: "pear", label: "Груша" },
+  ],
+  male: [
+    { value: "inverted_triangle", label: "Перевёрнутый треугольник" },
+    { value: "rectangle", label: "Прямоугольник" },
+    { value: "trapezoid", label: "Трапеция" },
+    { value: "apple", label: "Овал" },
+    { value: "pear", label: "Треугольник" },
+  ],
+};
+
+export function bodyTypeLabel(type: BodyType, gender?: Gender | null): string {
+  const list = gender ? BODY_TYPES[gender] : [...BODY_TYPES.female, ...BODY_TYPES.male];
+  return list.find((b) => b.value === type)?.label ?? type;
+}
+
+export function bodyTypeImage(type: BodyType, gender: Gender): string {
+  return `/body-types/${gender}-${type}.webp`;
+}
 
 export function shortId(id: string): string {
   return `#${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
