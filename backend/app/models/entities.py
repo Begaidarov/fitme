@@ -65,6 +65,10 @@ class BuyerInput(Base):
     hips: Mapped[int | None] = mapped_column(Integer)
     shoulders: Mapped[int | None] = mapped_column(Integer)  # shoulder width, cm
     sleeve_length: Mapped[int | None] = mapped_column(Integer)  # shoulder to wrist, cm
+    inseam: Mapped[int | None] = mapped_column(Integer)  # inside leg, cm
+    thigh: Mapped[int | None] = mapped_column(Integer)  # one leg girth, cm
+    neck: Mapped[int | None] = mapped_column(Integer)  # cm
+    reference_item: Mapped[str | None] = mapped_column(String(300))  # a garment that fits well
     gender: Mapped[str | None] = mapped_column(String(8))  # female / male
     body_type: Mapped[str | None] = mapped_column(String(24))  # hourglass / pear / …
     usual_size: Mapped[str | None] = mapped_column(String(64))

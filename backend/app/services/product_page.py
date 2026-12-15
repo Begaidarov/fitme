@@ -24,8 +24,24 @@ USER_AGENT = (
 )
 TIMEOUT = httpx.Timeout(8.0, connect=4.0)
 WB_BASKETS = 40  # basket-01 … basket-40 hosts of the WB CDN
-MAX_PHOTOS = 2
+WB_FEEDBACK_HOSTS = ("feedbacks1.wb.ru", "feedbacks2.wb.ru")
+# Sellers often put the size chart as one of the LAST gallery images, so both ends are taken.
+PHOTOS_HEAD, PHOTOS_TAIL = 2, 3
+MAX_PHOTOS = PHOTOS_HEAD + PHOTOS_TAIL
 MAX_DESCRIPTION = 1500
+MAX_REVIEW_QUOTES = 12
+MAX_REVIEW_CHARS = 220
+KASPI_REVIEWS = 10  # Kaspi refuses larger pages and blocks bursts: one small request only
+
+# Reviews that talk about size and fit; ones with the buyer's height/weight go first.
+SIZE_TALK_RE = re.compile(
+    r"маломер|большемер|в размер|по размеру|размер|мал[аоы]?\b|велик|сел[аио]?\b|сидит|"
+    r"длин|коротк|узк|широк|тянет|жм[её]т|рост|вес",
+    re.I,
+)
+BODY_NUMBERS_RE = re.compile(r"рост\w*\s*\d{3}|\d{3}\s*см|вес\w*\s*\d{2,3}|\d{2,3}\s*кг", re.I)
+FIT_TAGS = ("маломерит", "большемерит", "по размеру", "хорошо сидит", "плохо сидит")
+MATCH_RU = {"ok": "в размер", "smaller": "маломерит", "bigger": "большемерит"}
 
 WB_RE = re.compile(r"^https?://(?:www\.)?wildberries\.(?:ru|kz|by|am|kg|uz)/catalog/(\d{4,12})/")
 KASPI_RE = re.compile(r"^https?://(?:www\.)?kaspi\.kz/shop/p/([a-z0-9-]*-\d{5,12})/?(?:[?#]|$)")
@@ -90,7 +106,17 @@ def detect(url: str | None) -> tuple[str, str] | None:
     return None
 
 
-async def fetch(url: str | None, client: httpx.AsyncClient | None = None) -> ProductPage | None:
+def pick_photos(items: list[str]) -> list[str]:
+    """First PHOTOS_HEAD and last PHOTOS_TAIL items, in order, without repeats."""
+    idx = sorted({*range(min(PHOTOS_HEAD, len(items))),
+                  *range(max(0, len(items) - PHOTOS_TAIL), len(items))})
+    return [items[i] for i in idx]
+
+
+async def fetch(
+    url: str | None, client: httpx.AsyncClient | None = None, *, reviews: bool = True
+) -> ProductPage | None:
+    """Product data for a supported link. reviews=False skips buyer reviews (form preview)."""
     found = detect(url)
     if found is None:
         return None
@@ -101,9 +127,9 @@ async def fetch(url: str | None, client: httpx.AsyncClient | None = None) -> Pro
     )
     try:
         if marketplace == "wildberries":
-            page = await _fetch_wb(client, key)
+            page = await _fetch_wb(client, key, reviews=reviews)
         else:
-            page = await _fetch_kaspi(client, key)
+            page = await _fetch_kaspi(client, key, reviews=reviews)
         log.info(
             "product page",
             extra={
@@ -133,7 +159,30 @@ def _wb_base(host: int, nm: int) -> str:
     return f"https://basket-{host:02d}.wbbasket.ru/vol{nm // 100000}/part{nm // 1000}/{nm}"
 
 
-async def _fetch_wb(client: httpx.AsyncClient, product_id: str) -> ProductPage | None:
+async def _first_json(client: httpx.AsyncClient, urls: list[str]) -> Any:
+    """JSON of the first URL that answers 200; the others are cancelled."""
+
+    async def one(url: str) -> Any:
+        try:
+            r = await client.get(url)
+            return r.json() if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            return None
+
+    tasks = [asyncio.create_task(one(u)) for u in urls]
+    try:
+        for done in asyncio.as_completed(tasks):
+            if (data := await done) is not None:
+                return data
+    finally:
+        for t in tasks:
+            t.cancel()
+    return None
+
+
+async def _fetch_wb(
+    client: httpx.AsyncClient, product_id: str, *, reviews: bool = True
+) -> ProductPage | None:
     nm = int(product_id)
 
     async def probe(host: int) -> tuple[int, dict[str, Any]] | None:
@@ -159,10 +208,88 @@ async def _fetch_wb(client: httpx.AsyncClient, product_id: str) -> ProductPage |
     host, card = hit
     page = parse_wb_card(card)
     count = int((card.get("media") or {}).get("photo_count") or 0)
-    page.photo_urls = [
-        f"{_wb_base(host, nm)}/images/big/{n}.webp" for n in range(1, min(count, MAX_PHOTOS) + 1)
-    ]
+    page.photo_urls = pick_photos(
+        [f"{_wb_base(host, nm)}/images/big/{n}.webp" for n in range(1, count + 1)]
+    )
+    imt = card.get("imt_id")
+    if reviews and isinstance(imt, int):
+        data = await _first_json(
+            client, [f"https://{h}/feedbacks/v1/{imt}" for h in WB_FEEDBACK_HOSTS]
+        )
+        if isinstance(data, dict):
+            page.lines.extend(summarize_wb_feedbacks(data, nm))
     return page
+
+
+def _review_text(*parts: str | None) -> str:
+    text = " ".join(p.strip() for p in parts if p and p.strip())
+    text = re.sub(r"\s+", " ", text)
+    return text[:MAX_REVIEW_CHARS] + ("…" if len(text) > MAX_REVIEW_CHARS else "")
+
+
+def _size_quotes(items: list[tuple[str, str]]) -> list[str]:
+    """'- [label] text' for reviews about size; with height/weight first, then as given."""
+    talk = [(label, text) for label, text in items if text and SIZE_TALK_RE.search(text)]
+    talk.sort(key=lambda it: not BODY_NUMBERS_RE.search(it[1]))  # stable: keeps recency
+    return [f"- [{label}] {text}" if label else f"- {text}" for label, text in
+            talk[:MAX_REVIEW_QUOTES]]
+
+
+def summarize_wb_feedbacks(data: dict[str, Any], nm: int) -> list[str]:
+    """Size-relevant digest of WB reviews: fit percentages, per-size stats, quotes."""
+    feedbacks = [f for f in data.get("feedbacks") or [] if isinstance(f, dict)]
+    total = data.get("feedbackCount") or len(feedbacks)
+    if not feedbacks and not data.get("matchingSizePercentages"):
+        return []
+    lines = [f"Отзывы покупателей (Wildberries, всего {total}):"]
+
+    pct = data.get("matchingSizePercentages")
+    for item in data.get("nmMatchingSizePercentages") or []:
+        if isinstance(item, dict) and item.get("nm") == nm and item.get("matchingSizePercentages"):
+            pct = item["matchingSizePercentages"]  # this colour/variant, if WB has it
+    if isinstance(pct, dict) and any(pct.values()):
+        parts = [f"{MATCH_RU[k]} {pct.get(k, 0)}%" for k in ("ok", "smaller", "bigger")]
+        lines.append("Соответствие размеру по отзывам: " + ", ".join(parts))
+
+    by_size: dict[str, dict[str, int]] = {}
+    for f in feedbacks:
+        size, match = str(f.get("size") or "").strip(), f.get("matchingSize")
+        if size and size != "0" and match in MATCH_RU:
+            by_size.setdefault(size, {}).setdefault(match, 0)
+            by_size[size][match] += 1
+    rows = [
+        f"{size}: " + ", ".join(f"{MATCH_RU[m]} {n}" for m, n in counts.items())
+        for size, counts in by_size.items()
+        if sum(counts.values()) >= 3
+    ]
+    if rows:
+        lines.append("По купленному размеру: " + "; ".join(rows))
+
+    tags: dict[str, int] = {}
+    for f in feedbacks:
+        for tag in f.get("bables") or []:
+            if tag in FIT_TAGS:
+                tags[tag] = tags.get(tag, 0) + 1
+    if tags:
+        lines.append(
+            "Отметки покупателей: "
+            + ", ".join(f"{t} {n}" for t, n in sorted(tags.items(), key=lambda kv: -kv[1]))
+        )
+
+    quotes = _size_quotes([
+        (
+            ", ".join(x for x in (
+                f"размер {f.get('size')}" if f.get("size") and f.get("size") != "0" else "",
+                MATCH_RU.get(f.get("matchingSize") or "", ""),
+            ) if x),
+            _review_text(f.get("text"), f.get("pros"), f.get("cons")),
+        )
+        for f in feedbacks
+    ])
+    if quotes:
+        lines.append("Отзывы про размер и посадку:")
+        lines.extend(quotes)
+    return lines
 
 
 def parse_wb_card(card: dict[str, Any]) -> ProductPage:
@@ -212,18 +339,65 @@ def _component(page_html: str, name: str) -> Any:
         return None
 
 
-async def _fetch_kaspi(client: httpx.AsyncClient, slug: str) -> ProductPage | None:
+async def _fetch_kaspi(
+    client: httpx.AsyncClient, slug: str, *, reviews: bool = True
+) -> ProductPage | None:
     url = httpx.URL(f"https://kaspi.kz/shop/p/{slug}/")
-    r = await client.get(url)
-    if r.is_redirect:  # follow one hop, and only within kaspi.kz
-        target = url.join(r.headers.get("location", ""))
-        if target.host != "kaspi.kz":
+    review_task = (
+        asyncio.create_task(_fetch_kaspi_reviews(client, slug.rsplit("-", 1)[-1]))
+        if reviews
+        else None
+    )
+    try:
+        r = await client.get(url)
+        if r.is_redirect:  # follow one hop, and only within kaspi.kz
+            target = url.join(r.headers.get("location", ""))
+            if target.host != "kaspi.kz":
+                return None
+            r = await client.get(target)
+        if r.status_code != 200:
+            log.warning("kaspi page status", extra={"data": {"status": r.status_code}})
             return None
-        r = await client.get(target)
-    if r.status_code != 200:
-        log.warning("kaspi page status", extra={"data": {"status": r.status_code}})
-        return None
-    return parse_kaspi_html(r.text)
+        page = parse_kaspi_html(r.text)
+        if page is not None and review_task is not None:
+            page.lines.extend(await review_task)
+        return page
+    finally:
+        if review_task is not None and not review_task.done():
+            review_task.cancel()
+
+
+async def _fetch_kaspi_reviews(client: httpx.AsyncClient, product_id: str) -> list[str]:
+    """One page of Kaspi reviews with text. Best-effort: Kaspi may refuse (403) — then none."""
+    try:
+        r = await client.get(
+            f"https://kaspi.kz/yml/review-view/api/v1/reviews/product/{product_id}",
+            params={"filter": "COMMENT", "sort": "POPULARITY", "limit": KASPI_REVIEWS},
+            headers={"Accept": "application/json"},
+        )
+        if r.status_code != 200:
+            log.info("kaspi reviews status", extra={"data": {"status": r.status_code}})
+            return []
+        data = r.json()
+    except (httpx.HTTPError, ValueError):
+        return []
+    return parse_kaspi_reviews(data)
+
+
+def parse_kaspi_reviews(data: Any) -> list[str]:
+    items = []
+    rows = data.get("data") if isinstance(data, dict) else None
+    for x in rows if isinstance(rows, list) else []:
+        if not isinstance(x, dict):
+            continue
+        c = x.get("comment") or {}
+        name = str((x.get("product") or {}).get("name") or "")
+        # The variant name ends with the size: "Джинсовая юбка 033098810 голубой M".
+        size = name.split()[-1] if name.split() else ""
+        text = _review_text(c.get("text"), c.get("plus"), c.get("minus"))
+        items.append((f"размер {size}" if size else "", text))
+    quotes = _size_quotes(items)
+    return ["Отзывы покупателей (Kaspi, про размер и посадку):", *quotes] if quotes else []
 
 
 def parse_kaspi_html(page_html: str) -> ProductPage | None:
@@ -258,7 +432,7 @@ def parse_kaspi_html(page_html: str) -> ProductPage | None:
         "kaspi",
         title,
         lines,
-        [p for p in photos if p][:MAX_PHOTOS],
+        pick_photos([p for p in photos if p]),
         # The last breadcrumb is the narrowest category ("Брюки", "Платья").
         category=crumbs[-1] if crumbs else None,
     )

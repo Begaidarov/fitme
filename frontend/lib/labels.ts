@@ -89,15 +89,35 @@ export const MEASURE_LABEL: Record<Measure, string> = {
   hips: "Бёдра",
   shoulders: "Ширина плеч",
   sleeve_length: "Длина рукава",
+  inseam: "Длина ног по шву",
+  thigh: "Обхват бедра",
+  neck: "Обхват шеи",
 };
 
-/** Buyer measurements that matter for each garment type; all of them when the type is unknown. */
+export const ALL_MEASURES: Measure[] = [
+  "chest", "waist", "hips", "shoulders", "sleeve_length", "inseam", "thigh", "neck",
+];
+
+/** Buyer measurements that matter for each garment type; the basic five when it is unknown. */
 export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
-  top: ["chest", "waist", "shoulders", "sleeve_length"],
-  bottom: ["waist", "hips"],
+  top: ["chest", "waist", "shoulders", "sleeve_length", "neck"],
+  bottom: ["waist", "hips", "inseam", "thigh"],
   full: ["chest", "waist", "hips", "shoulders", "sleeve_length"],
   "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
 };
+
+const cache = new Map<string, Measure[]>();
+
+/** Measurements to ask for; neck (shirt collars) only for men. Stable array per input. */
+export function measuresFor(type: GarmentType | "", gender: Gender | ""): Measure[] {
+  const key = `${type}|${gender}`;
+  let list = cache.get(key);
+  if (!list) {
+    list = MEASURES_BY_TYPE[type].filter((m) => m !== "neck" || gender === "male");
+    cache.set(key, list);
+  }
+  return list;
+}
 
 export const GENDERS: { value: Gender; label: string }[] = [
   { value: "female", label: "Женский" },

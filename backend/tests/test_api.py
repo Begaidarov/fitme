@@ -121,6 +121,19 @@ async def test_body_type_saved_and_validated(client) -> None:
     assert data["buyer"]["body_type"] == "trapezoid"
 
 
+async def test_fit_extras_saved_and_validated(client) -> None:
+    product = {"source_url": "https://kaspi.kz/shop/p/x-12345678/"}
+    for bad in ({"inseam": 20}, {"thigh": 120}, {"neck": 80}, {"reference_item": "x" * 301}):
+        r = await client.post("/api/analyses", json={"product": product, "buyer": {**BUYER, **bad}})
+        assert r.status_code == 422, bad
+    extras = {"inseam": 80, "thigh": 55, "neck": 39, "reference_item": "  Levi's 501, W30 L32  "}
+    r = await client.post("/api/analyses", json={"product": product, "buyer": {**BUYER, **extras}})
+    assert r.status_code == 201, r.text
+    buyer = (await client.get(f"/api/analyses/{r.json()['id']}")).json()["buyer"]
+    assert (buyer["inseam"], buyer["thigh"], buyer["neck"]) == (80, 55, 39)
+    assert buyer["reference_item"] == "Levi's 501, W30 L32"
+
+
 async def test_link_without_screen_is_enough(client) -> None:
     r = await client.post(
         "/api/analyses",

@@ -78,15 +78,20 @@ class BuyerIn(BaseModel):
     hips: int | None = Field(default=None, ge=40, le=200)
     shoulders: int | None = Field(default=None, ge=28, le=60)  # shoulder width, not girth, cm
     sleeve_length: int | None = Field(default=None, ge=30, le=100)  # shoulder to wrist, cm
+    inseam: int | None = Field(default=None, ge=50, le=110)  # inside leg, crotch to floor, cm
+    thigh: int | None = Field(default=None, ge=35, le=90)  # one leg girth, cm
+    neck: int | None = Field(default=None, ge=28, le=55)  # cm
     gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None = Field(default=None, max_length=50)
+    # A garment that fits well: brand, size and, ideally, its flat measurements.
+    reference_item: str | None = Field(default=None, max_length=300)
     fit_preference: FitPreference | None = None
     description: str | None = Field(default=None, max_length=2000)
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
     consent: bool = False
 
-    @field_validator("usual_size", "description")
+    @field_validator("usual_size", "description", "reference_item")
     @classmethod
     def blank_to_none(cls, v: str | None) -> str | None:
         return v.strip() or None if v is not None else None
@@ -126,9 +131,13 @@ class BuyerSummary(BaseModel):
     hips: int | None
     shoulders: int | None = None
     sleeve_length: int | None = None
+    inseam: int | None = None
+    thigh: int | None = None
+    neck: int | None = None
     gender: Gender | None = None
     body_type: BodyType | None = None
     usual_size: str | None
+    reference_item: str | None = None
     fit_preference: str | None
 
 

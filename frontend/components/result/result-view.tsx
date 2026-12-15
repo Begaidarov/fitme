@@ -114,6 +114,9 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
     b.chest || b.waist || b.hips ? `${b.chest ?? "—"} / ${b.waist ?? "—"} / ${b.hips ?? "—"}` : null,
     b.shoulders ? `Ширина плеч ${b.shoulders}` : null,
     b.sleeve_length ? `Рукав ${b.sleeve_length}` : null,
+    b.inseam ? `По шву ${b.inseam}` : null,
+    b.thigh ? `Бедро ${b.thigh}` : null,
+    b.neck ? `Шея ${b.neck}` : null,
     [
       b.gender && GENDER_LABEL[b.gender],
       b.body_type && `фигура: ${bodyTypeLabel(b.body_type, b.gender).toLowerCase()}`,

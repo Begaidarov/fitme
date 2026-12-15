@@ -20,7 +20,8 @@ import {
   GENDER_LABEL,
   GARMENT_TYPES,
   MEASURE_LABEL,
-  MEASURES_BY_TYPE,
+  ALL_MEASURES,
+  measuresFor,
 } from "@/lib/labels";
 import type { AnalysisCreate, FitPreference, GarmentType, Measure, PublicConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,10 @@ const schema = z.object({
   hips: intField("Бёдра", 40, 200),
   shoulders: intField("Ширина плеч", 28, 60),
   sleeve_length: intField("Длина рукава", 30, 100),
+  inseam: intField("Длина ног по шву", 50, 110),
+  thigh: intField("Обхват бедра", 35, 90),
+  neck: intField("Обхват шеи", 28, 55),
+  reference_item: z.string().max(300),
   gender: z.enum(["", "female", "male"]),
   body_type: z.enum(["", "hourglass", "trapezoid", "rectangle", "pear", "inverted_triangle", "apple"]),
   usual_size: z.string().max(50),
@@ -81,6 +86,10 @@ const EMPTY: FormValues = {
   hips: "",
   shoulders: "",
   sleeve_length: "",
+  inseam: "",
+  thigh: "",
+  neck: "",
+  reference_item: "",
   gender: "",
   body_type: "",
   usual_size: "",
@@ -99,6 +108,10 @@ const FIELD_MAP: Record<string, keyof FormValues | "screens"> = {
   "buyer.hips": "hips",
   "buyer.shoulders": "shoulders",
   "buyer.sleeve_length": "sleeve_length",
+  "buyer.inseam": "inseam",
+  "buyer.thigh": "thigh",
+  "buyer.neck": "neck",
+  "buyer.reference_item": "reference_item",
   "buyer.gender": "gender",
   "buyer.body_type": "body_type",
   "buyer.usual_size": "usual_size",
@@ -157,7 +170,7 @@ export function AnalysisForm() {
   const bodyType = watch("body_type");
   const gender = watch("gender");
   const sourceUrl = watch("source_url");
-  const measures = MEASURES_BY_TYPE[garmentType];
+  const measures = measuresFor(garmentType, gender);
   // Type set from the link; a type the buyer picked by hand is never overwritten.
   const [detectedType, setDetectedType] = useState<GarmentType | null>(null);
   const [detecting, setDetecting] = useState(false);
@@ -165,7 +178,7 @@ export function AnalysisForm() {
   // Hidden measurements must not block the submit: drop invalid ones (valid ones are kept
   // for switching back, and are not sent).
   useEffect(() => {
-    for (const m of MEASURES_BY_TYPE[""]) {
+    for (const m of ALL_MEASURES) {
       if (measures.includes(m)) continue;
       if (!schema.shape[m].safeParse(getValues(m)).success) setValue(m, "");
       clearErrors(m);
@@ -219,7 +232,7 @@ export function AnalysisForm() {
       return;
     }
     // Only the measurements shown for the garment type are sent; hidden ones may hold old input.
-    const shown = MEASURES_BY_TYPE[values.garment_type];
+    const shown = measuresFor(values.garment_type, values.gender);
     const measure = (name: Measure) => (shown.includes(name) ? toInt(values[name]) : null);
     if (config.required_fields.includes("measurements") && !shown.some((m) => values[m])) {
       setError(shown[0], { message: "Укажите хотя бы одну мерку" });
@@ -244,6 +257,10 @@ export function AnalysisForm() {
         hips: measure("hips"),
         shoulders: measure("shoulders"),
         sleeve_length: measure("sleeve_length"),
+        inseam: measure("inseam"),
+        thigh: measure("thigh"),
+        neck: measure("neck"),
+        reference_item: orNull(values.reference_item),
         gender: values.gender || null,
         body_type: values.body_type || null,
         usual_size: orNull(values.usual_size),
@@ -529,6 +546,26 @@ export function AnalysisForm() {
             <div>
               <Label htmlFor="usual_size">Обычно ношу</Label>
               <Input id="usual_size" placeholder="Например: S/M, 44" {...register("usual_size")} />
+            </div>
+
+            <div>
+              <Label htmlFor="reference_item">
+                Вещь, которая хорошо на вас сидит{" "}
+                <span className="font-normal text-muted-foreground">— необязательно</span>
+              </Label>
+              <Input
+                id="reference_item"
+                maxLength={300}
+                placeholder="Например: джинсы Levi's 501, W28 L32 — сидят идеально"
+                aria-describedby="reference-hint"
+                aria-invalid={Boolean(err("reference_item"))}
+                {...register("reference_item")}
+              />
+              <FieldHint id="reference-hint">
+                Похожая вещь: бренд и размер. Ещё точнее — её замеры, разложите на столе: ширина
+                по поясу или груди, длина.
+              </FieldHint>
+              <FieldError message={err("reference_item")} />
             </div>
 
             <div>

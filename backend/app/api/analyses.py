@@ -82,7 +82,7 @@ async def product_preview(
     ip = rate_limit.client_ip(request, settings.trust_proxy)
     ident = rate_limit.ip_key(ip, settings.jwt_secret.get_secret_value())
     await rate_limit.hit(redis, "preview", ident, PREVIEW_LIMIT_PER_HOUR, 3600)
-    page = await product_page.fetch(url[:2000])
+    page = await product_page.fetch(url[:2000], reviews=False)
     if page is None:
         return ProductPreview(title=None, garment_type=None)
     return ProductPreview(title=page.title, garment_type=page.garment_type)  # type: ignore[arg-type]
@@ -119,6 +119,9 @@ async def create_analysis(
         or buyer_in.hips
         or buyer_in.shoulders
         or buyer_in.sleeve_length
+        or buyer_in.inseam
+        or buyer_in.thigh
+        or buyer_in.neck
     ):
         raise _validation_error("buyer.chest", "Укажите хотя бы один обхват")
     if len(product_in.screen_ids) > cfg.max_screens:
@@ -177,6 +180,10 @@ async def create_analysis(
         hips=buyer_in.hips,
         shoulders=buyer_in.shoulders,
         sleeve_length=buyer_in.sleeve_length,
+        inseam=buyer_in.inseam,
+        thigh=buyer_in.thigh,
+        neck=buyer_in.neck,
+        reference_item=buyer_in.reference_item,
         gender=buyer_in.gender,
         body_type=buyer_in.body_type,
         usual_size=buyer_in.usual_size,
@@ -253,6 +260,10 @@ async def get_analysis(analysis_id: uuid.UUID, session: SessionDep) -> AnalysisP
             hips=a.buyer_input.hips,
             shoulders=a.buyer_input.shoulders,
             sleeve_length=a.buyer_input.sleeve_length,
+            inseam=a.buyer_input.inseam,
+            thigh=a.buyer_input.thigh,
+            neck=a.buyer_input.neck,
+            reference_item=a.buyer_input.reference_item,
             gender=a.buyer_input.gender,  # type: ignore[arg-type]
             body_type=a.buyer_input.body_type,  # type: ignore[arg-type]
             usual_size=a.buyer_input.usual_size,

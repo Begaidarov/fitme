@@ -48,6 +48,7 @@ def test_seed_prompt_renders() -> None:
          "screens_count": 1, "garment_type": "низ (брюки, джинсы, юбка, шорты и т. п.)"},
         {"height_cm": 168, "weight_kg": 60, "chest": 88, "waist": None, "hips": 96,
          "shoulders": 41, "sleeve_length": 60, "gender": "женский", "body_type": "груша",
+         "inseam": 78, "thigh": None, "neck": None, "reference_item": "Levi's 501, W28 L32",
          "usual_size": None,
          "fit_preference": "по фигуре",
          "description": None, "photos_count": 0},
@@ -59,6 +60,9 @@ def test_seed_prompt_renders() -> None:
     assert "Тип вещи: низ (брюки" in text
     assert "Тип фигуры (со слов покупателя): груша" in text
     assert "Пол: женский" in text
+    assert "длина ног по внутреннему шву 78, обхват бедра (одной ноги) —" in text
+    assert "Вещь, которая хорошо сидит: Levi's 501, W28 L32" in text
+    assert "7. Если покупатель описал вещь" in system_prompt
     assert "Учитывай тип вещи" in system_prompt
 
 

@@ -16,7 +16,15 @@ export type BodyType =
   | "pear"
   | "inverted_triangle"
   | "apple";
-export type Measure = "chest" | "waist" | "hips" | "shoulders" | "sleeve_length";
+export type Measure =
+  | "chest"
+  | "waist"
+  | "hips"
+  | "shoulders"
+  | "sleeve_length"
+  | "inseam"
+  | "thigh"
+  | "neck";
 
 export interface ProductPreview {
   title: string | null;
@@ -75,9 +83,13 @@ export interface AnalysisCreate {
     hips?: number | null;
     shoulders?: number | null;
     sleeve_length?: number | null;
+    inseam?: number | null;
+    thigh?: number | null;
+    neck?: number | null;
     gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size?: string | null;
+    reference_item?: string | null;
     fit_preference?: FitPreference | null;
     description?: string | null;
     photo_ids: string[];
@@ -108,6 +120,10 @@ export interface AnalysisPublic {
     hips: number | null;
     shoulders?: number | null;
     sleeve_length?: number | null;
+    inseam?: number | null;
+    thigh?: number | null;
+    neck?: number | null;
+    reference_item?: string | null;
     gender?: Gender | null;
     body_type?: BodyType | null;
     usual_size: string | null;
