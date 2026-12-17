@@ -13,7 +13,7 @@ Claude отвечает, какой размер взять и подойдёт 
 
 ## Стек
 - `frontend/`: Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4,
-  shadcn/ui-компоненты, react-hook-form + zod, TanStack Query, шрифт Jost
+  shadcn/ui-компоненты, react-hook-form + zod, TanStack Query, шрифты Geist / Geist Mono
 - `backend/`: Python 3.12, FastAPI, SQLAlchemy 2.0 async + asyncpg, Alembic,
   Pydantic v2, pydantic-settings, arq (фоновые задачи), anthropic SDK, Jinja2 (sandbox),
   pillow + pillow-heif
