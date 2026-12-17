@@ -187,7 +187,8 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
         {/* size card */}
         <Plane className="flex flex-col gap-6 px-5 py-7 md:px-12 md:py-12">
           <span className="mono-label">{insufficient ? "Размер не определён" : "Рекомендуем размер"}</span>
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
+          {/* Side by side only next to a size letter: a sentence would squeeze the rows. */}
+          <div className={cn("flex flex-col gap-6", size && "sm:flex-row sm:items-end sm:gap-8")}>
             {size ? (
               <span className="flex min-w-0 flex-col gap-1">
                 <span
