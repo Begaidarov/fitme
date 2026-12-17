@@ -29,6 +29,7 @@ async def try_on(ctx: dict[str, Any], try_on_id: str) -> None:
         uuid.UUID(try_on_id),
         storage=ctx["storage"],
         editor=ctx["image_editor"],
+        redis=ctx["app_redis"],
     )
 
 

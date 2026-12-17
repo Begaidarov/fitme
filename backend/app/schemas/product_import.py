@@ -80,7 +80,7 @@ class Fit(BaseModel):
     model_height_cm: float | None = None
     model_size: str | None = None
     fit_type: str | None = None
-    notes: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)  # page lines about size and fit, as written
 
 
 class ProductInfo(BaseModel):
@@ -117,6 +117,8 @@ class ImportedProduct(BaseModel):
     sizes: list[SizeOption] = Field(default_factory=list)
     size_tables: list[SizeTable] = Field(default_factory=list)
     fit: Fit = Field(default_factory=Fit)
+    # Digest of buyer reviews about size and fit (Wildberries, Kaspi): buyers' own words.
+    reviews: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     rights: str = RIGHTS_NOTE

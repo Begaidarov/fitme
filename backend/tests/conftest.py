@@ -75,13 +75,17 @@ def png_bytes(size: tuple[int, int] = (400, 300), color: str = "red") -> bytes:
 
 @pytest.fixture(autouse=True)
 def no_product_page_network(monkeypatch) -> None:
-    """Tests never fetch real marketplace pages; individual tests patch fetch."""
-    from app.services import product_page
+    """Tests never fetch real marketplace pages.
+
+    Preview, analysis and try-on read links through bridge.fetch_product: tests patch it.
+    Engine tests call engine.import_product with a mock HTTP client.
+    """
+    from app.services.product_import import bridge
 
     async def _none(*_args: Any, **_kwargs: Any) -> None:
         return None
 
-    monkeypatch.setattr(product_page, "fetch", _none)
+    monkeypatch.setattr(bridge, "fetch_product", _none)
 
 
 @pytest.fixture

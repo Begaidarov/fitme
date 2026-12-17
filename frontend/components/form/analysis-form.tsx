@@ -24,7 +24,15 @@ import {
   ALL_MEASURES,
   measuresFor,
 } from "@/lib/labels";
-import type { AnalysisCreate, FitPreference, GarmentType, Measure, PublicConfig } from "@/lib/types";
+import type {
+  AnalysisCreate,
+  FitPreference,
+  GarmentType,
+  Measure,
+  ProductPreview,
+  PublicConfig,
+} from "@/lib/types";
+import { LinkHint } from "./link-hint";
 import { cn } from "@/lib/utils";
 
 import { BodyTypePicker } from "./body-type-picker";
@@ -200,6 +208,8 @@ export function AnalysisForm() {
   // Type set from the link; a type the buyer picked by hand is never overwritten.
   const [detectedType, setDetectedType] = useState<GarmentType | null>(null);
   const [detecting, setDetecting] = useState(false);
+  // What the import engine read by the link (shown under the field).
+  const [linkInfo, setLinkInfo] = useState<ProductPreview | null>(null);
 
   // Hidden measurements must not block the submit: drop invalid ones (valid ones are kept
   // for switching back, and are not sent).
@@ -213,12 +223,14 @@ export function AnalysisForm() {
 
   useEffect(() => {
     const url = sourceUrl.trim();
+    setLinkInfo(null);
     if (!READABLE_LINK.test(url)) return;
     let stale = false;
     const timer = setTimeout(async () => {
       setDetecting(true);
       try {
         const preview = await api.productPreview(url);
+        if (!stale) setLinkInfo(preview.status ? preview : null);
         const current = getValues("garment_type");
         if (!stale && preview.garment_type && (current === "" || current === detectedType)) {
           setValue("garment_type", preview.garment_type);
@@ -368,9 +380,11 @@ export function AnalysisForm() {
                 inputMode="url"
                 placeholder="https://www.wildberries.ru/catalog/…"
                 aria-invalid={Boolean(err("source_url"))}
+                aria-describedby={linkInfo || detecting ? "link-hint" : undefined}
                 {...register("source_url")}
               />
               <FieldError message={err("source_url")} />
+              <LinkHint info={linkInfo} reading={detecting} />
             </div>
 
             <div>

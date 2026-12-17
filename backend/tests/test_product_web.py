@@ -4,9 +4,10 @@ import uuid
 import httpx
 import pytest
 
-from app.services import product_page as pp
+from app.schemas.product_import import ImportedProduct, Source
 from app.services import product_web as pw
 from app.services.fit_analyzer import PAGE_UNAVAILABLE_NOTE, run_analysis
+from app.services.product_import import bridge, engine, html_extract
 from tests.conftest import FakeClaude
 from tests.test_api import BUYER
 
@@ -39,29 +40,26 @@ PAGE = f"""<html><head>
 </body></html>"""
 
 
-def test_parse_web_page() -> None:
-    page = pw.parse_web_html(PAGE, "https://www.shop.test/men/jacket/prd/1")
-    assert page is not None
+def test_shop_page_as_prompt_block() -> None:
+    out = ImportedProduct(status="partial", message="",
+                          source=Source(url="https://www.shop.test/men/jacket/prd/1",
+                                        marketplace="shop.test"))
+    html_extract.extract(PAGE, "https://www.shop.test/men/jacket/prd/1", out)
+    engine._finalize(out)
+    page = bridge.as_page(out)
     assert page.marketplace == "shop.test"
     assert page.title == "Oversized faux leather jacket"
     assert page.garment_type == "top"
     text = "\n".join(page.lines)
     assert "Бренд: Shop Design" in text
     assert "Описание: Jackets & Coats Spread collar Oversized fit" in text
+    assert "Рост модели на фото: 189 см" in text and "Размер на модели: M" in text
     assert "- Model's height: 189cm / 6'2" in text
-    assert "- Model is wearing: M - Chest 38-40" in text
-    assert "- Size | Chest, cm" in text and "- M | 97-102" in text
-    assert "Polyurethane" in text
+    assert "Size | Chest, cm" in text and "M | 97-102" in text
+    assert "Состав: Polyurethane 100%, Polyester 100%" in text
     assert "tracking" not in text and "Home" not in text and "delivery" not in text
-    assert page.photo_urls == [
-        "https://www.shop.test/img/1.jpg",
-        "https://cdn.shop.test/img/2.jpg",
-        "https://cdn.shop.test/img/og.jpg",
-    ]
-
-
-def test_page_without_product_data_is_none() -> None:
-    assert pw.parse_web_html("<html><body><p>Hello</p></body></html>", "https://x.test/") is None
+    assert page.photo_urls[:2] == ["https://www.shop.test/img/1.jpg",
+                                   "https://cdn.shop.test/img/2.jpg"]
 
 
 @pytest.mark.parametrize(
@@ -95,11 +93,11 @@ async def test_redirect_to_private_address_is_not_followed(monkeypatch) -> None:
         return httpx.Response(302, headers={"location": "http://127.0.0.1/secret"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        assert await pw.fetch_web(client, "https://shop.test/p/1") is None
+        assert await pw.get_public(client, "https://shop.test/p/1") is None
     assert hits == ["https://shop.test/p/1"]
 
 
-async def test_fetch_web_reads_a_page(monkeypatch) -> None:
+async def test_get_public_follows_safe_redirects(monkeypatch) -> None:
     async def ok(url: str) -> None:
         return None
 
@@ -111,8 +109,8 @@ async def test_fetch_web_reads_a_page(monkeypatch) -> None:
         return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        page = await pw.fetch_web(client, "https://www.shop.test/old")
-    assert page is not None and page.title == "Oversized faux leather jacket"
+        r = await pw.get_public(client, "https://www.shop.test/old")
+    assert r is not None and r.status_code == 200 and str(r.url) == "https://www.shop.test/p/1"
 
 
 async def test_unreadable_link_is_said_to_claude(client, maker, storage, redis) -> None:
@@ -124,7 +122,3 @@ async def test_unreadable_link_is_said_to_claude(client, maker, storage, redis) 
     text = claude.calls[0]["content"][-1]["text"]
     assert text.startswith(PAGE_UNAVAILABLE_NOTE)
     assert "пришлите скрин таблицы размеров" in text
-
-
-def test_detect_web_link() -> None:
-    assert pp.detect("https://www.asos.com/x/prd/1") == ("web", "https://www.asos.com/x/prd/1")

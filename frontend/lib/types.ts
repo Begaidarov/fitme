@@ -36,9 +36,24 @@ export type Measure =
   | "foot_length"
   | "foot_width";
 
+/** Product import status: ok / partial = the card was read; the rest = screenshots needed. */
+export type ImportStatus =
+  | "ok"
+  | "partial"
+  | "blocked"
+  | "not_found"
+  | "unsupported"
+  | "invalid_url"
+  | "throttled"
+  | "error";
+
 export interface ProductPreview {
   title: string | null;
   garment_type: GarmentType | null;
+  status?: ImportStatus | null;
+  message?: string | null;
+  sizes?: string[];
+  size_table?: boolean;
 }
 
 export interface ZoneFit {

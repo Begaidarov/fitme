@@ -130,6 +130,12 @@ class ProductPreview(BaseModel):
 
     title: str | None
     garment_type: GarmentType | None
+    # Import engine status (ok / partial / blocked / not_found / unsupported / invalid_url /
+    # throttled / error) and its message for the buyer; None when the text is not a link.
+    status: str | None = None
+    message: str | None = None
+    sizes: list[str] = []
+    size_table: bool = False
 
 
 class BuyerSummary(BaseModel):

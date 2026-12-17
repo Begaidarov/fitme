@@ -19,15 +19,17 @@ from app.schemas.product_import import (
 )
 from app.services.product_import import measurements as ms
 from app.services.product_page import _clip, classify_garment
-from app.services.product_web import _as_text, _json_ld, _meta
+from app.services.product_web import TABLE_ROW_RE, _as_text, _json_ld, _meta, page_text_lines
 
 MAX_IMAGES = 12
+MAX_NOTES = 30
 MAX_VARIANTS = 200
 SIZE_CHART_IMG_RE = re.compile(
     r"size.?(?:chart|guide)|sizechart|размер|尺码|尺寸|talla|beden", re.I
 )
 COMPOSITION_RE = re.compile(
-    r"(?:composition|material|fabric|состав|материал|成分|面料)\s*:?\s*([^\n]{3,200})", re.I
+    r"(?:composition|material|fabric|shell|coating|lining|outer|filling|состав|материал|"
+    r"верх|подкладка|наполнитель|成分|面料|里料)\s*:?\s*([^\n]{3,200})", re.I
 )
 AVAILABILITY = {
     "instock": "in_stock",
@@ -261,6 +263,10 @@ def extract(page_html: str, url: str, out: ImportedProduct) -> None:
     out.fit = out.fit if (out.fit.model_height_cm or out.fit.model_size) else fit
     if not out.fit.fit_type and fit.fit_type:
         out.fit.fit_type = fit.fit_type
+    # Lines about size and fit as the page writes them ("runs small", "model is 175 cm…");
+    # table rows are left out — they are in size_tables already.
+    notes = [ln for ln in page_text_lines(page_html) if not TABLE_ROW_RE.search(ln)]
+    out.fit.notes = list(dict.fromkeys([*out.fit.notes, *notes]))[:MAX_NOTES]
     if not out.product.materials:
         for m in COMPOSITION_RE.finditer(text):
             if mats := ms.parse_materials(m.group(1)):

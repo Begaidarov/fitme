@@ -20,6 +20,7 @@ from app.services import product_page
 from app.services.cache import set_cached
 from app.services.claude_client import ClaudeClient, ClaudeRequestError, ClaudeUnavailableError
 from app.services.images import process_image
+from app.services.product_import import bridge
 from app.services.prompts import PromptTemplateError, get_check_settings, render_user_template
 from app.services.storage import Storage
 
@@ -173,6 +174,16 @@ async def load_images(
     return out
 
 
+async def read_product_page(url: str | None, redis: Redis) -> product_page.ProductPage | None:
+    """The product card by the buyer's link (import engine, OCR if on), or None. Best-effort."""
+    try:
+        result = await bridge.fetch_product(url, redis=redis, ocr=True)
+    except Exception:  # the engine answers with a status; this is a last resort
+        log.exception("product import crashed")
+        return None
+    return bridge.as_page(result) if bridge.is_read(result) and result else None
+
+
 async def page_photos(page: product_page.ProductPage) -> list[tuple[str, bytes, str]]:
     """Photos from the product page, normalised like uploads. Best-effort."""
     out: list[tuple[str, bytes, str]] = []
@@ -228,7 +239,7 @@ async def run_analysis(
             await _fail(session, analysis, "internal", type(exc).__name__)
             return
 
-        page = await product_page.fetch(analysis.product.source_url)
+        page = await read_product_page(analysis.product.source_url, redis)
         if page is None and analysis.product.source_url:
             user_text = f"{PAGE_UNAVAILABLE_NOTE}\n\n{user_text}"
         if page is not None:

@@ -125,17 +125,18 @@ async def import_product(
     adapter = pick_adapter(url)
     out = _result(url, "partial", "", marketplace=host.removeprefix("www."), adapter=adapter.name)
     ctx = FetchContext(client=client, redis=redis, browser=browser)
+    # The same link read without OCR (e.g. by the form preview): only the photos are left to read.
+    base = None
+    if ocr and redis is not None and (raw := await redis.get(cache_key(url, False))):
+        base = ImportedProduct.model_validate_json(raw)
+        if base.status not in ("ok", "partial"):
+            base = None
     try:
-        if redis is not None:
-            await rate_limit.hit(redis, "import_host", host, settings.import_host_limit_per_minute,
-                                 60)
-        if adapter.respects_robots and not await policy.robots_allows(client, url, redis):
-            raise ImportFailure("unsupported", MESSAGES["unsupported_robots"])
-        await adapter.fetch(ctx, url, out)
-        if not out.has_product_data and browser is not None:
-            await _render_in_browser(ctx, url, out)
-        if not out.has_product_data:
-            raise ImportFailure("unsupported", MESSAGES["no_data"])
+        if base is not None:
+            out = base
+            out.source.fetched_at = datetime.now(UTC)
+        else:
+            await _read_page(ctx, adapter, url, host, out, settings)
         if ocr:
             await _ocr_size_tables(ctx, out, ocr_engine)
         _finalize(out)
@@ -163,6 +164,22 @@ async def import_product(
         await redis.set(key, out.model_dump_json(), ex=ttl)
     _log(out, host, started)
     return out
+
+
+async def _read_page(
+    ctx: FetchContext, adapter: Any, url: str, host: str, out: ImportedProduct,
+    settings: Settings,
+) -> None:
+    if ctx.redis is not None:
+        await rate_limit.hit(ctx.redis, "import_host", host,
+                             settings.import_host_limit_per_minute, 60)
+    if adapter.respects_robots and not await policy.robots_allows(ctx.client, url, ctx.redis):
+        raise ImportFailure("unsupported", MESSAGES["unsupported_robots"])
+    await adapter.fetch(ctx, url, out)
+    if not out.has_product_data and ctx.browser is not None:
+        await _render_in_browser(ctx, url, out)
+    if not out.has_product_data:
+        raise ImportFailure("unsupported", MESSAGES["no_data"])
 
 
 def _failure(out: ImportedProduct, fail: ImportFailure) -> ImportedProduct:
@@ -203,9 +220,12 @@ def _finalize(out: ImportedProduct) -> None:
                             if m in ("title", "sizes", "size_table"))
         out.message = (f"Карточка прочитана частично: нет {lacking}. "
                        "Пришлите скрин таблицы размеров.")
-    if any(t.measurement_type == "unknown" for t in out.size_tables):
-        out.warnings.append("По таблице не понятно, замеры это изделия или тела — сверьте с "
-                            "подписью на странице.")
+    unknown = ("По таблице не понятно, замеры это изделия или тела — сверьте с подписью "
+               "на странице.")
+    if any(t.measurement_type == "unknown" for t in out.size_tables) and (
+        unknown not in out.warnings
+    ):
+        out.warnings.append(unknown)
 
 
 async def _render_in_browser(ctx: FetchContext, url: str, out: ImportedProduct) -> None:

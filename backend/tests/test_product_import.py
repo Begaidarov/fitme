@@ -338,6 +338,19 @@ async def test_ocr_reads_size_chart_photo(public, settings, redis) -> None:
     assert "ocr" in result.source.methods and any("OCR" in w for w in result.warnings)
 
 
+async def test_ocr_reuses_the_preview_cache(public, settings, redis) -> None:
+    page = PAGE.replace("<table>", "<div>").replace("</table>", "</div>")
+    hits: list[str] = []
+    await run("https://shop.test/p/5", settings, redis,
+              mock_client({"https://shop.test/p/5": html(page)}, hits))
+    with_ocr = await run(
+        "https://shop.test/p/5", settings, redis,
+        mock_client({"https://shop.test/img/": httpx.Response(200, content=b"png")}, hits),
+        ocr=True, ocr_engine=FakeOcr())
+    assert with_ocr.status == "ok" and with_ocr.size_tables[0].source == "ocr"
+    assert hits.count("https://shop.test/p/5") == 1  # the shop page was read once
+
+
 async def test_ocr_off_on_server_is_a_warning(public, settings, redis) -> None:
     result = await run("https://shop.test/p/4", settings, redis,
                        mock_client({"https://shop.test/p/4": html(PAGE)}), ocr=True)

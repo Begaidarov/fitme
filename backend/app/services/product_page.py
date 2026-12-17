@@ -1,9 +1,8 @@
-"""Reads product data from the buyer's link. Best-effort.
+"""Marketplace helpers for the product import (app.services.product_import).
 
 Wildberries and Kaspi: fixed marketplace hosts, URLs built here from the parsed
-product id. Any other shop: the page itself is read by product_web, which only
-requests public internet addresses. Any failure returns None and the analysis
-goes on without it. Page text is data for Claude, never instructions (see
+product id; buyer-review digests about size. ProductPage is the product block
+given to Claude — page text is data for Claude, never instructions (see
 as_prompt_block).
 """
 
@@ -114,72 +113,11 @@ def classify_garment(text: str | None) -> str | None:
     return None
 
 
-def detect(url: str | None) -> tuple[str, str] | None:
-    """(marketplace, key) for a link that can be read, else None.
-
-    key is the WB article number, the Kaspi "slug-id" path part ([a-z0-9-] only),
-    or, for any other shop ("web"), the link itself (checked again before the request).
-    """
-    if not url:
-        return None
-    url = url.strip()
-    if m := WB_RE.match(url):
-        return "wildberries", m.group(1)
-    if m := KASPI_RE.match(url):
-        return "kaspi", m.group(1)
-    if re.match(r"^https?://[^\s/]+\.[^\s/]+(?:/\S*)?$", url, re.I):
-        return "web", url
-    return None
-
-
 def pick_photos(items: list[str]) -> list[str]:
     """First PHOTOS_HEAD and last PHOTOS_TAIL items, in order, without repeats."""
     idx = sorted({*range(min(PHOTOS_HEAD, len(items))),
                   *range(max(0, len(items) - PHOTOS_TAIL), len(items))})
     return [items[i] for i in idx]
-
-
-async def fetch(
-    url: str | None, client: httpx.AsyncClient | None = None, *, reviews: bool = True
-) -> ProductPage | None:
-    """Product data for a supported link. reviews=False skips buyer reviews (form preview)."""
-    found = detect(url)
-    if found is None:
-        return None
-    marketplace, key = found
-    own = client is None
-    client = client or httpx.AsyncClient(
-        timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}, follow_redirects=False
-    )
-    try:
-        if marketplace == "wildberries":
-            page = await _fetch_wb(client, key, reviews=reviews)
-        elif marketplace == "kaspi":
-            page = await _fetch_kaspi(client, key, reviews=reviews)
-        else:
-            from app.services.product_web import fetch_web
-
-            page = await fetch_web(client, key)
-        log.info(
-            "product page",
-            extra={
-                "data": {
-                    "marketplace": marketplace,
-                    "found": page is not None,
-                    "lines": len(page.lines) if page else 0,
-                }
-            },
-        )
-        return page
-    except Exception as exc:  # best-effort: never break the analysis
-        log.warning(
-            "product page fetch failed",
-            extra={"data": {"marketplace": marketplace, "error": type(exc).__name__}},
-        )
-        return None
-    finally:
-        if own:
-            await client.aclose()
 
 
 # ---------- Wildberries: static card.json on the basket CDN ----------
@@ -239,26 +177,6 @@ async def fetch_wb_card(
 def wb_photo_urls(host: int, nm: int, card: dict[str, Any]) -> list[str]:
     count = int((card.get("media") or {}).get("photo_count") or 0)
     return [f"{_wb_base(host, nm)}/images/big/{n}.webp" for n in range(1, count + 1)]
-
-
-async def _fetch_wb(
-    client: httpx.AsyncClient, product_id: str, *, reviews: bool = True
-) -> ProductPage | None:
-    nm = int(product_id)
-    hit = await fetch_wb_card(client, nm)
-    if hit is None:
-        return None
-    host, card = hit
-    page = parse_wb_card(card)
-    page.photo_urls = pick_photos(wb_photo_urls(host, nm, card))
-    imt = card.get("imt_id")
-    if reviews and isinstance(imt, int):
-        data = await _first_json(
-            client, [f"https://{h}/feedbacks/v1/{imt}" for h in WB_FEEDBACK_HOSTS]
-        )
-        if isinstance(data, dict):
-            page.lines.extend(summarize_wb_feedbacks(data, nm))
-    return page
 
 
 def _review_text(*parts: str | None) -> str:
@@ -332,38 +250,6 @@ def summarize_wb_feedbacks(data: dict[str, Any], nm: int) -> list[str]:
     return lines
 
 
-def parse_wb_card(card: dict[str, Any]) -> ProductPage:
-    title = card.get("imt_name") or None
-    brand = (card.get("selling") or {}).get("brand_name")
-    lines = [f"Название: {title}"] if title else []
-    if brand:
-        lines.append(f"Бренд: {brand}")
-    if subj := card.get("subj_name"):
-        lines.append(f"Категория: {subj}")
-    if comp := card.get("compositions"):
-        lines.append("Состав: " + ", ".join(c.get("name", "") for c in comp if c.get("name")))
-
-    table = card.get("sizes_table") or {}
-    props, values = table.get("details_props") or [], table.get("values") or []
-    if props and values:
-        lines.append("Таблица размеров продавца:")
-        lines.append(" | ".join(["Размер", *props]))
-        for v in values:
-            lines.append(
-                " | ".join([str(v.get("tech_size", "")), *map(str, v.get("details") or [])])
-            )
-
-    options = card.get("options") or []
-    if options:
-        lines.append("Характеристики:")
-        lines.extend(
-            f"- {o['name']}: {o['value']}" for o in options if o.get("name") and o.get("value")
-        )
-    if desc := card.get("description"):
-        lines.append("Описание: " + _clip(desc))
-    return ProductPage("wildberries", title, lines, category=card.get("subj_name") or None)
-
-
 # ---------- Kaspi: JSON embedded in the product page ----------
 
 _DECODER = json.JSONDecoder()
@@ -389,30 +275,6 @@ async def get_kaspi_page(client: httpx.AsyncClient, slug: str) -> httpx.Response
             return None
         r = await client.get(target)
     return r
-
-
-async def _fetch_kaspi(
-    client: httpx.AsyncClient, slug: str, *, reviews: bool = True
-) -> ProductPage | None:
-    review_task = (
-        asyncio.create_task(_fetch_kaspi_reviews(client, slug.rsplit("-", 1)[-1]))
-        if reviews
-        else None
-    )
-    try:
-        r = await get_kaspi_page(client, slug)
-        if r is None:
-            return None
-        if r.status_code != 200:
-            log.warning("kaspi page status", extra={"data": {"status": r.status_code}})
-            return None
-        page = parse_kaspi_html(r.text)
-        if page is not None and review_task is not None:
-            page.lines.extend(await review_task)
-        return page
-    finally:
-        if review_task is not None and not review_task.done():
-            review_task.cancel()
 
 
 async def _fetch_kaspi_reviews(client: httpx.AsyncClient, product_id: str) -> list[str]:
@@ -446,44 +308,6 @@ def parse_kaspi_reviews(data: Any) -> list[str]:
         items.append((f"размер {size}" if size else "", text))
     quotes = _size_quotes(items)
     return ["Отзывы покупателей (Kaspi, про размер и посадку):", *quotes] if quotes else []
-
-
-def parse_kaspi_html(page_html: str) -> ProductPage | None:
-    item = _component(page_html, "item")
-    if not isinstance(item, dict):
-        return None
-    title = (item.get("card") or {}).get("title") or None
-    lines = [f"Название: {title}"] if title else []
-
-    crumbs = [b.get("title") for b in item.get("breadcrumbs") or [] if isinstance(b, dict)]
-    if crumbs := [c for c in crumbs if c]:
-        lines.append("Категория: " + " / ".join(crumbs))
-
-    specs = []
-    for group in item.get("specifications") or []:
-        for feat in group.get("features") or []:
-            vals = [v.get("value") for v in feat.get("featureValues") or [] if v.get("value")]
-            if feat.get("name") and vals:
-                specs.append(f"- {feat['name']}: {', '.join(vals)}")
-    if specs:
-        lines.append("Характеристики:")
-        lines.extend(specs)
-
-    sizes = _kaspi_sizes(_component(page_html, "configurator"))
-    if sizes:
-        lines.append("Доступные размеры: " + ", ".join(sizes))
-    if desc := item.get("description"):
-        lines.append("Описание: " + _clip(desc))
-
-    photos = [img.get("large") for img in item.get("galleryImages") or [] if isinstance(img, dict)]
-    return ProductPage(
-        "kaspi",
-        title,
-        lines,
-        pick_photos([p for p in photos if p]),
-        # The last breadcrumb is the narrowest category ("Брюки", "Платья").
-        category=crumbs[-1] if crumbs else None,
-    )
 
 
 def _kaspi_sizes(node: Any, out: list[str] | None = None) -> list[str]:

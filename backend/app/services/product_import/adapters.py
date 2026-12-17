@@ -4,6 +4,7 @@ An adapter fills an ImportedProduct (status is decided later by the engine) or
 raises ImportFailure with a status. Adapters never retry around a refusal.
 """
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Protocol
@@ -69,8 +70,15 @@ class WildberriesAdapter:
             raise ImportFailure("not_found", "Wildberries не отдал карточку этого товара")
         host, card = hit
         fill_from_wb_card(card, out, nm=nm)
+        # Sellers often put the size chart among the last gallery photos (OCR looks there).
         out.images = [Image(url=u) for u in pp.wb_photo_urls(host, nm, card)]
-        # Sellers put size charts as the last gallery photos; mark them as candidates for OCR.
+        imt = card.get("imt_id")
+        if isinstance(imt, int):
+            data = await pp._first_json(
+                ctx.client, [f"https://{h}/feedbacks/v1/{imt}" for h in pp.WB_FEEDBACK_HOSTS]
+            )
+            if isinstance(data, dict):
+                out.reviews = pp.summarize_wb_feedbacks(data, nm)
         out.source.marketplace = "wildberries"
         out.source.methods.append("api")
         html_extract.finish(out)
@@ -138,11 +146,18 @@ class KaspiAdapter:
     async def fetch(self, ctx: FetchContext, url: str, out: ImportedProduct) -> None:
         m = pp.KASPI_RE.match(url)
         assert m
-        r = await pp.get_kaspi_page(ctx.client, m.group(1))
-        if r is None:
-            raise ImportFailure("unsupported", "Kaspi перенаправил на другой сайт")
-        check_response(r)
-        fill_from_kaspi_html(r.text, out)
+        reviews = asyncio.create_task(
+            pp._fetch_kaspi_reviews(ctx.client, m.group(1).rsplit("-", 1)[-1])
+        )
+        try:
+            r = await pp.get_kaspi_page(ctx.client, m.group(1))
+            if r is None:
+                raise ImportFailure("unsupported", "Kaspi перенаправил на другой сайт")
+            check_response(r)
+            fill_from_kaspi_html(r.text, out)
+            out.reviews = await reviews
+        finally:
+            reviews.cancel()
         out.product.sku = out.product.sku or m.group(1).rsplit("-", 1)[-1]
         out.source.marketplace = "kaspi"
         out.source.final_url = str(r.url)

@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.models import Analysis, TryOn, Upload, utcnow
 from app.schemas.fit_result import FitResult
+from app.schemas.product_import import Image, ImportedProduct, Source
 from app.services import product_page
 from app.services.fit_analyzer import run_analysis
 from app.services.image_editor import (
@@ -22,6 +23,7 @@ from app.services.image_editor import (
     openai_error,
     openai_form,
 )
+from app.services.product_import import bridge
 from app.services.try_on import build_prompt, find_option, run_try_on, size_options
 from tests.conftest import VALID_RESULT, FakeClaude, png_bytes
 from tests.test_api import BUYER, upload
@@ -239,20 +241,22 @@ async def test_photo_from_the_form(client, maker, storage, redis, queue, enabled
 async def test_product_page_photos_preferred(client, maker, storage, redis, enabled,
                                              monkeypatch) -> None:
     analysis_id = await done_analysis(client, maker, storage, redis)
-    page = product_page.ProductPage(
-        marketplace="wildberries", title="Брюки",
-        photo_urls=["https://x/1.webp", "https://x/2.webp", "https://x/chart.webp"],
+    card = ImportedProduct(
+        status="ok", message="", source=Source(url="https://x", marketplace="wildberries"),
+        images=[Image(url="https://x/chart.webp", kind="size_chart"),
+                Image(url="https://x/1.webp"), Image(url="https://x/2.webp"),
+                Image(url="https://x/3.webp")],
     )
     asked: list[list[str]] = []
 
-    async def fake_fetch(*_a: Any, **_k: Any) -> product_page.ProductPage:
-        return page
+    async def fake_fetch(*_a: Any, **_k: Any) -> ImportedProduct:
+        return card
 
     async def fake_download(p: product_page.ProductPage, *_a: Any) -> list[bytes]:
         asked.append(p.photo_urls)
         return [png_bytes() for _ in p.photo_urls]
 
-    monkeypatch.setattr(product_page, "fetch", fake_fetch)
+    monkeypatch.setattr(bridge, "fetch_product", fake_fetch)
     monkeypatch.setattr(product_page, "download_photos", fake_download)
     photo_id = await upload(client, "buyer_photo")
     r = await client.post(f"/api/analyses/{analysis_id}/try-ons",

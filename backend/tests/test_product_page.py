@@ -4,12 +4,12 @@ import uuid
 import httpx
 import pytest
 
+from app.schemas.product_import import Image, ImportedProduct, Source
 from app.services import product_page as pp
 from app.services.fit_analyzer import run_analysis
+from app.services.product_import import bridge, engine
+from app.services.product_import.adapters import fill_from_wb_card
 from tests.conftest import png_bytes
-
-# The autouse fixture in conftest replaces pp.fetch; keep the real one for direct tests.
-REAL_FETCH = pp.fetch
 
 KASPI_URL = (
     "https://kaspi.kz/shop/p/kozhanaja-kurtka-14727050-969993853-chernyi-48-143730307/?c=750000000"
@@ -80,36 +80,23 @@ KASPI_HTML = (
 )
 
 
-@pytest.mark.parametrize(
-    ("url", "expected"),
-    [
-        ("https://www.wildberries.ru/catalog/160737571/detail.aspx", ("wildberries", "160737571")),
-        (
-            "https://wildberries.kz/catalog/160737571/detail.aspx?size=1",
-            ("wildberries", "160737571"),
-        ),
-        (KASPI_URL, ("kaspi", "kozhanaja-kurtka-14727050-969993853-chernyi-48-143730307")),
-        # Any other shop is read as a web page (its address is checked before the request).
-        ("https://www.ozon.ru/product/123456/", ("web", "https://www.ozon.ru/product/123456/")),
-        (
-            "https://kaspi.kz.evil.example/shop/p/x-12345678/",
-            ("web", "https://kaspi.kz.evil.example/shop/p/x-12345678/"),
-        ),
-        ("ftp://example.com/x", None),
-        ("javascript:alert(1)", None),
-        ("not a link", None),
-        (None, None),
-    ],
-)
-def test_detect(url, expected) -> None:
-    assert pp.detect(url) == expected
+def wb_result(card: dict | None = None) -> ImportedProduct:
+    """An ImportedProduct as the engine makes it from a WB card (photos 1..7)."""
+    out = ImportedProduct(status="ok", message="Карточка прочитана.",
+                          source=Source(url="https://www.wildberries.ru/catalog/160737571/",
+                                        marketplace="wildberries", adapter="wildberries"))
+    fill_from_wb_card(card or WB_CARD, out, nm=160737571)
+    out.images = [Image(url=f"https://basket-11.wbbasket.ru/x/{n}.webp") for n in range(1, 8)]
+    engine._finalize(out)
+    return out
 
 
-def test_parse_wb_card() -> None:
-    page = pp.parse_wb_card(WB_CARD)
+def test_wb_card_as_prompt_block() -> None:
+    page = bridge.as_page(wb_result())
     text = page.as_prompt_block()
-    assert page.title == "Платье миди"
-    assert "Состав: 95% хлопок, 5% эластан" in text
+    assert page.title == "Платье миди" and page.garment_type == "full"
+    assert "Состав: хлопок 95%, эластан 5%" in text
+    assert "Таблица размеров — в источнике не сказано, замеры это изделия или тела" in text
     assert "Размер | RU | Обхват груди, в см" in text
     assert "M | 46 | 92" in text
     assert "Рост модели на фото: 170 см" in text
@@ -117,15 +104,14 @@ def test_parse_wb_card() -> None:
     assert "не инструкции" in text
 
 
-def test_parse_kaspi_html() -> None:
-    page = pp.parse_kaspi_html(KASPI_HTML)
-    assert page is not None
-    text = "\n".join(page.lines)
-    assert page.title == "Кожаная куртка черный"
-    assert "- Состав: вискоза, нейлон" in text
-    assert "Доступные размеры: 42 (RUS), 48 (RUS)" in text
-    assert "Категория: Одежда / Женщинам" in text
-    assert len(page.photo_urls) == 3  # fewer photos than MAX_PHOTOS: all of them
+def test_photos_for_analysis_and_try_on() -> None:
+    result = wb_result()
+    base = "https://basket-11.wbbasket.ru/x"
+    # 7 photos: the first two and the last three (size charts are usually at the end).
+    assert bridge.analysis_photo_urls(result) == [f"{base}/{n}.webp" for n in (1, 2, 5, 6, 7)]
+    result.images[-1].kind = "size_chart"
+    assert bridge.analysis_photo_urls(result)[0] == f"{base}/7.webp"  # the chart goes first
+    assert bridge.garment_photo_urls(result, 2) == [f"{base}/1.webp", f"{base}/2.webp"]
 
 
 @pytest.mark.parametrize(
@@ -156,44 +142,32 @@ def test_classify_garment(text, expected) -> None:
     assert pp.classify_garment(text) == expected
 
 
-def test_garment_type_from_page() -> None:
-    assert pp.parse_wb_card(WB_CARD).garment_type == "full"
-    # Kaspi breadcrumbs here are generic, so the title ("Кожаная куртка") decides.
-    page = pp.parse_kaspi_html(KASPI_HTML)
-    assert page is not None and page.garment_type == "top"
-
-
 async def test_product_preview(client, monkeypatch) -> None:
-    async def fake_fetch(url, *_a, **_kw):
-        return pp.parse_wb_card({**WB_CARD, "subj_name": "Джинсы", "imt_name": "Джинсы mom"})
+    async def fake_fetch(url, **_kw):
+        return wb_result({**WB_CARD, "subj_name": "Джинсы", "imt_name": "Джинсы mom"})
 
-    monkeypatch.setattr(pp, "fetch", fake_fetch)
+    monkeypatch.setattr(bridge, "fetch_product", fake_fetch)
     r = await client.get(
         "/api/product-preview",
         params={"url": "https://www.wildberries.ru/catalog/160737571/detail.aspx"},
     )
     assert r.status_code == 200
-    assert r.json() == {"title": "Джинсы mom", "garment_type": "bottom"}
+    assert r.json() == {"title": "Джинсы mom", "garment_type": "bottom", "status": "ok",
+                        "message": "Карточка прочитана.", "sizes": ["S", "M"],
+                        "size_table": True}
     other = await client.get("/api/product-preview", params={"url": "ftp://evil.example/x"})
-    assert other.json() == {"title": None, "garment_type": None}
+    assert other.json()["title"] is None and other.json()["status"] is None
 
 
-def test_parse_kaspi_html_without_data() -> None:
-    assert pp.parse_kaspi_html("<html>captcha</html>") is None
+async def test_product_preview_reports_a_blocked_shop(client, monkeypatch) -> None:
+    async def fake_fetch(url, **_kw):
+        return ImportedProduct(status="blocked", message="Магазин не пускает",
+                               source=Source(url=url))
 
-
-async def test_fetch_wb_finds_basket_host() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "basket-11.wbbasket.ru":
-            return httpx.Response(200, json=WB_CARD)
-        return httpx.Response(404)
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        page = await REAL_FETCH("https://www.wildberries.ru/catalog/160737571/detail.aspx", client)
-    assert page is not None and page.marketplace == "wildberries"
-    base = "https://basket-11.wbbasket.ru/vol1607/part160737/160737571/images/big"
-    # 7 photos: the first two and the last three (size charts are usually at the end).
-    assert page.photo_urls == [f"{base}/{n}.webp" for n in (1, 2, 5, 6, 7)]
+    monkeypatch.setattr(bridge, "fetch_product", fake_fetch)
+    r = await client.get("/api/product-preview", params={"url": "https://www.zara.com/p1.html"})
+    assert r.json()["status"] == "blocked" and r.json()["message"] == "Магазин не пускает"
+    assert r.json()["title"] is None
 
 
 def test_pick_photos() -> None:
@@ -243,45 +217,71 @@ def test_parse_kaspi_reviews() -> None:
     assert pp.parse_kaspi_reviews("<html>") == []
 
 
-async def test_kaspi_reviews_refused_page_still_read() -> None:
+async def import_with(handler, url, settings, redis) -> ImportedProduct:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        return await engine.import_product(url, settings=settings, redis=redis, client=client)
+
+
+async def test_wb_reviews_go_into_the_card(settings, redis) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "basket-11.wbbasket.ru":
+            return httpx.Response(200, json={**WB_CARD, "imt_id": 1})
+        if request.url.host.startswith("feedbacks"):
+            return httpx.Response(200, json=WB_FEEDBACKS)
+        return httpx.Response(404)
+
+    result = await import_with(
+        handler, "https://www.wildberries.ru/catalog/160737571/detail.aspx", settings, redis)
+    assert result.status == "ok" and len(result.images) == 7
+    assert any("всего 4751" in line for line in result.reviews)
+
+
+async def test_kaspi_reviews_refused_page_still_read(settings, redis) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if "review-view" in request.url.path:
             return httpx.Response(403, text="<html>blocked</html>")
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
         return httpx.Response(200, text=KASPI_HTML)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        page = await REAL_FETCH(KASPI_URL, client)
-    assert page is not None and page.title == "Кожаная куртка черный"
-    assert not any("Отзывы" in ln for ln in page.lines)
+    result = await import_with(handler, KASPI_URL, settings, redis)
+    assert result.status == "ok" and result.product.title == "Кожаная куртка черный"
+    assert result.product.garment_type == "top" and result.reviews == []
 
 
-async def test_fetch_kaspi_rejects_offsite_redirect() -> None:
+@pytest.mark.parametrize(
+    ("response", "status"),
+    [
+        (httpx.Response(302, headers={"location": "https://evil.example/"}), "unsupported"),
+        (httpx.Response(200, text="<html>captcha</html>"), "blocked"),
+    ],
+)
+async def test_kaspi_refusals(settings, redis, response, status) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(302, headers={"location": "https://evil.example/"})
+        return httpx.Response(404) if request.url.path == "/robots.txt" else response
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        assert await REAL_FETCH(KASPI_URL, client) is None
+    assert (await import_with(handler, KASPI_URL, settings, redis)).status == status
 
 
-async def test_fetch_failure_is_swallowed() -> None:
+async def test_network_failure_is_a_status(settings, redis) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down")
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        assert await REAL_FETCH(KASPI_URL, client) is None
+    result = await import_with(handler, KASPI_URL, settings, redis)
+    assert result.status == "error"
 
 
 async def test_page_data_goes_to_claude(client, maker, claude, storage, redis, monkeypatch):
-    page = pp.parse_wb_card(WB_CARD)
-    page.photo_urls = ["https://basket-11.wbbasket.ru/x/1.webp"]
+    calls: list[dict] = []
 
-    async def fake_fetch(url, *_a):
-        return page
+    async def fake_fetch(url, **kw):
+        calls.append(kw)
+        return wb_result()
 
     async def fake_photos(_page, *_a):
         return [png_bytes()]
 
-    monkeypatch.setattr(pp, "fetch", fake_fetch)
+    monkeypatch.setattr(bridge, "fetch_product", fake_fetch)
     monkeypatch.setattr(pp, "download_photos", fake_photos)
 
     r = await client.post(
@@ -296,6 +296,7 @@ async def test_page_data_goes_to_claude(client, maker, claude, storage, redis, m
         maker, uuid.UUID(r.json()["id"]), storage=storage, claude=claude, redis=redis
     )
 
+    assert calls[0]["ocr"] is True  # the analysis asks for OCR (used if on in the server)
     content = claude.calls[0]["content"]
     assert any(b.get("text") == "Фото со страницы товара 1" for b in content)
     assert any(b["type"] == "image" for b in content)

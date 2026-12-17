@@ -1,9 +1,9 @@
-"""Any other shop: read the product page by the buyer's link. Best-effort.
+"""Safe requests to any shop and page-reading helpers for the product import.
 
 The link comes from the buyer, so every request (and every redirect) goes only
 to public internet addresses: private, loopback and link-local hosts are refused
 (no SSRF into the backend's own network). Sites that refuse automated requests
-are not worked around; the analysis then asks the buyer for screenshots.
+are not worked around; the import then answers with a status.
 """
 
 import asyncio
@@ -76,18 +76,6 @@ async def get_public(client: httpx.AsyncClient, url: str) -> httpx.Response | No
             continue
         return r
     return None
-
-
-async def fetch_web(client: httpx.AsyncClient, url: str) -> Any:
-    """ProductPage for any shop link, or None if it can't be read."""
-    r = await get_public(client, url)
-    if r is None or r.status_code != 200:
-        if r is not None:
-            log.info("web page status", extra={"data": {"status": r.status_code}})
-        return None
-    if "html" not in r.headers.get("content-type", "html"):
-        return None
-    return parse_web_html(r.text[:MAX_HTML], str(r.url))
 
 
 def _json_ld(page_html: str) -> list[dict[str, Any]]:
@@ -164,56 +152,3 @@ def _as_text(v: Any) -> str | None:
         return None
     plain = html.unescape(re.sub(r"<[^>]+>", " ", str(v)))
     return re.sub(r"\s+", " ", plain).strip() or None
-
-
-def parse_web_html(page_html: str, url: str) -> Any:
-    from app.services.product_page import ProductPage, _clip
-
-    products = _json_ld(page_html)
-    p = products[0] if products else {}
-    title = _as_text(p.get("name")) or _meta(page_html, "og:title")
-    lines: list[str] = []
-    if title:
-        lines.append(f"Название: {title}")
-    for label, value in (
-        ("Бренд", p.get("brand")),
-        ("Категория", p.get("category")),
-        ("Цвет", p.get("color")),
-        ("Материал", p.get("material")),
-        ("Размер (из разметки)", p.get("size")),
-    ):
-        if text := _as_text(value):
-            lines.append(f"{label}: {text}")
-    sizes = []
-    for v in p.get("hasVariant") or []:
-        if isinstance(v, dict) and (s := _as_text(v.get("size"))) and s not in sizes:
-            sizes.append(s)
-    if sizes:
-        lines.append("Размеры вариантов: " + ", ".join(sizes[:30]))
-    desc = _as_text(p.get("description")) or _meta(page_html, "og:description")
-    if desc:
-        lines.append("Описание: " + _clip(desc))
-    if text_lines := page_text_lines(page_html):
-        lines.append("Текст со страницы про размеры и посадку:")
-        lines.extend(f"- {line}" for line in text_lines)
-    if not title and not text_lines:
-        return None
-
-    photos: list[str] = []
-    images = p.get("image")
-    for img in images if isinstance(images, list) else [images]:
-        src = img.get("url") if isinstance(img, dict) else img
-        if isinstance(src, str):
-            photos.append(urljoin(url, src))
-    if og := _meta(page_html, "og:image"):
-        photos.append(urljoin(url, og))
-    photos = [x for i, x in enumerate(photos) if x.startswith("http") and x not in photos[:i]]
-
-    host = (urlsplit(url).hostname or "").removeprefix("www.")
-    return ProductPage(
-        host or "web",
-        title,
-        lines,
-        photos[:MAX_PHOTOS],
-        category=_as_text(p.get("category")),
-    )

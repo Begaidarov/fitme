@@ -13,6 +13,7 @@ import time
 import uuid
 from datetime import timedelta
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
@@ -27,6 +28,7 @@ from app.services.image_editor import (
     ImageEditor,
 )
 from app.services.images import process_image
+from app.services.product_import import bridge
 from app.services.prompts import get_check_settings
 from app.services.storage import Storage
 
@@ -132,13 +134,17 @@ def build_prompt(analysis: Analysis, option: SizeOption) -> str:
 
 
 async def garment_images(
-    session: AsyncSession, storage: Storage, analysis: Analysis
+    session: AsyncSession, storage: Storage, analysis: Analysis, redis: Redis | None = None
 ) -> list[tuple[str, bytes, str]]:
-    """Photos of the item: from the product page, else the buyer's screens."""
+    """Photos of the item: from the product card (cached import), else the buyer's screens."""
     out: list[tuple[str, bytes, str]] = []
-    page = await product_page.fetch(analysis.product.source_url, reviews=False)
-    if page is not None and page.photo_urls:
-        head = dataclasses.replace(page, photo_urls=page.photo_urls[:GARMENT_PHOTOS])
+    try:
+        result = await bridge.fetch_product(analysis.product.source_url, redis=redis)
+    except Exception:
+        log.exception("try-on: product import crashed")
+        result = None
+    if result is not None and (urls := bridge.garment_photo_urls(result, GARMENT_PHOTOS)):
+        head = product_page.ProductPage(result.source.marketplace or "web", None, photo_urls=urls)
         try:
             raws = await product_page.download_photos(head)
         except Exception:
@@ -167,6 +173,7 @@ async def run_try_on(
     *,
     storage: Storage,
     editor: ImageEditor | None,
+    redis: Redis | None = None,
 ) -> None:
     async with maker() as session:
         try_on = await session.get(TryOn, try_on_id)
@@ -195,7 +202,7 @@ async def run_try_on(
                 await _fail(session, try_on, "photo_expired", None)
                 return
             person = ("Photo of the person:", await storage.read(photo.path), photo.mime)
-            items = await garment_images(session, storage, analysis)
+            items = await garment_images(session, storage, analysis, redis)
             if not items:
                 await _fail(session, try_on, "no_garment", None)
                 return

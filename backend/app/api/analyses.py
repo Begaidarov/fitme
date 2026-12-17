@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from urllib.parse import urlparse
 
@@ -19,9 +20,10 @@ from app.schemas.analysis import (
     TryOnSize,
 )
 from app.schemas.fit_result import FitResult, render_result_text
-from app.services import product_page, rate_limit
+from app.services import rate_limit
 from app.services.cache import get_cached, input_hash
 from app.services.fit_analyzer import public_error
+from app.services.product_import import bridge
 from app.services.prompts import get_active_prompt, get_check_settings
 from app.services.try_on import size_options
 
@@ -73,22 +75,36 @@ async def _check_uploads(
 
 
 PREVIEW_LIMIT_PER_HOUR = 60
+LINK_RE = re.compile(r"^https?://[^\s/]+\.[^\s/]+(?:/\S*)?$", re.I)
 
 
 @router.get("/product-preview", response_model=ProductPreview)
 async def product_preview(
     url: str, request: Request, settings: SettingsDep, redis: RedisDep
 ) -> ProductPreview:
-    """Garment type from a WB / Kaspi link, so the form can ask only the needed measurements."""
-    if product_page.detect(url[:2000]) is None:
+    """What the import engine read by the link: the form fills the garment type and tells the
+    buyer whether the card (sizes, size table) was read or screenshots are needed.
+
+    The result is cached, so the analysis and the try-on reuse it without a new request.
+    """
+    if not LINK_RE.match(url.strip()):
         return ProductPreview(title=None, garment_type=None)
     ip = rate_limit.client_ip(request, settings.trust_proxy)
     ident = rate_limit.ip_key(ip, settings.jwt_secret.get_secret_value())
     await rate_limit.hit(redis, "preview", ident, PREVIEW_LIMIT_PER_HOUR, 3600)
-    page = await product_page.fetch(url[:2000], reviews=False)
-    if page is None:
+    result = await bridge.fetch_product(url, redis=redis)
+    if result is None:
         return ProductPreview(title=None, garment_type=None)
-    return ProductPreview(title=page.title, garment_type=page.garment_type)  # type: ignore[arg-type]
+    sizes = [s.label for s in result.sizes] or list(
+        dict.fromkeys(v.size for v in result.variants if v.size))
+    return ProductPreview(
+        title=result.product.title,
+        garment_type=result.product.garment_type,
+        status=result.status,
+        message=result.message,
+        sizes=sizes[:40],
+        size_table=bool(result.size_tables),
+    )
 
 
 @router.post("/analyses", response_model=AnalysisCreated, status_code=201)
