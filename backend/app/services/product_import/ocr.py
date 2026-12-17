@@ -16,6 +16,13 @@ log = logging.getLogger(__name__)
 
 Box = tuple[str, float, float, float, float]
 MIN_SCORE = 0.5
+MAX_SIDE = 1280  # px: enough for a size chart, keeps inference memory low
+CPU_THREADS = 2
+REC_MODELS = {
+    "ch": "PP-OCRv5_mobile_rec",  # Chinese + English
+    "ru": "eslav_PP-OCRv5_mobile_rec",  # Cyrillic + Latin
+    "en": "en_PP-OCRv5_mobile_rec",
+}
 CN_HOSTS = ("1688.", "taobao.", "tmall.", "alibaba.", "aliexpress.", "yangkeduo.", "pinduoduo.",
             "jd.com", "shein.")
 RU_HOSTS = ("wildberries", "kaspi", "ozon.", "lamoda.", ".ru", ".kz", ".by")
@@ -50,10 +57,13 @@ class PaddleTableOcr:
             from paddleocr import PaddleOCR
 
             self._engines[lang] = PaddleOCR(
-                lang=lang,
-                # The light detector: size charts are clean printed tables, and RAM is shared
-                # with the API and the worker.
+                # Light mobile models: size charts are clean printed tables, and RAM is shared
+                # with the API and the worker. With model names given, `lang` is ignored by
+                # PaddleOCR, so the recogniser is picked per language here.
                 text_detection_model_name="PP-OCRv5_mobile_det",
+                text_recognition_model_name=REC_MODELS[lang],
+                text_det_limit_side_len=MAX_SIDE,
+                cpu_threads=CPU_THREADS,
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,
                 use_textline_orientation=False,
@@ -69,8 +79,8 @@ class PaddleTableOcr:
 
         with Image.open(io.BytesIO(image)) as im:
             rgb = im.convert("RGB")
-            if max(rgb.size) > 2000:
-                rgb.thumbnail((2000, 2000))
+            if max(rgb.size) > MAX_SIDE:
+                rgb.thumbnail((MAX_SIDE, MAX_SIDE))
             array = np.asarray(rgb)[:, :, ::-1].copy()  # PaddleOCR expects BGR
         with self._lock:
             results = self._engine(language_for(host)).predict(array)

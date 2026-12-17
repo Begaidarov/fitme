@@ -105,6 +105,9 @@ def test_paddle_result_format() -> None:
     assert language_for("detail.1688.com") == "ch"
     assert language_for("www.wildberries.ru") == "ru"
     assert language_for("www.nike.com") == "en"
+    from app.services.product_import.ocr import REC_MODELS
+
+    assert {language_for(h) for h in ("1688.com", "ozon.ru", "nike.com")} <= set(REC_MODELS)
 
 
 # ---------- page extraction ----------

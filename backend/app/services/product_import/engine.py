@@ -38,6 +38,7 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
 CACHE_PREFIX = "import:v1:"
+ERROR_CACHE_TTL = 300
 MAX_OCR_IMAGES = 3
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
@@ -159,8 +160,12 @@ async def import_product(
             await client.aclose()
 
     if redis is not None and out.status != "throttled":
-        ttl = (settings.import_cache_ttl_seconds if out.status in ("ok", "partial")
-               else settings.import_negative_cache_ttl_seconds)
+        if out.status in ("ok", "partial"):
+            ttl = settings.import_cache_ttl_seconds
+        elif out.status == "error":  # often transient (a timeout): retry sooner
+            ttl = min(settings.import_negative_cache_ttl_seconds, ERROR_CACHE_TTL)
+        else:
+            ttl = settings.import_negative_cache_ttl_seconds
         await redis.set(key, out.model_dump_json(), ex=ttl)
     _log(out, host, started)
     return out
