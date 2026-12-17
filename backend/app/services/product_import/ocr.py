@@ -51,9 +51,15 @@ class PaddleTableOcr:
 
             self._engines[lang] = PaddleOCR(
                 lang=lang,
+                # The light detector: size charts are clean printed tables, and RAM is shared
+                # with the API and the worker.
+                text_detection_model_name="PP-OCRv5_mobile_det",
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,
                 use_textline_orientation=False,
+                # paddlepaddle 3.3 on CPU fails in oneDNN ("ConvertPirAttribute2RuntimeAttribute
+                # not support"); the plain CPU kernels work.
+                enable_mkldnn=False,
             )
         return self._engines[lang]
 

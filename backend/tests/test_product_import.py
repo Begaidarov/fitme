@@ -338,6 +338,22 @@ async def test_ocr_reads_size_chart_photo(public, settings, redis) -> None:
     assert "ocr" in result.source.methods and any("OCR" in w for w in result.warnings)
 
 
+class BrokenOcr:
+    def recognize(self, image: bytes, host: str = ""):
+        raise NotImplementedError("oneDNN kernel not supported")
+
+
+async def test_ocr_failure_keeps_the_card(public, settings, redis) -> None:
+    client = mock_client({
+        "https://shop.test/p/6": html(PAGE),
+        "https://shop.test/img/": httpx.Response(200, content=b"png"),
+    })
+    result = await run("https://shop.test/p/6", settings, redis, client, ocr=True,
+                       ocr_engine=BrokenOcr())
+    assert result.status == "ok" and result.size_tables[0].source == "html"
+    assert any("Не удалось распознать" in w for w in result.warnings)
+
+
 async def test_ocr_reuses_the_preview_cache(public, settings, redis) -> None:
     page = PAGE.replace("<table>", "<div>").replace("</table>", "</div>")
     hits: list[str] = []

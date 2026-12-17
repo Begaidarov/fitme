@@ -257,7 +257,16 @@ async def _ocr_size_tables(ctx: FetchContext, out: ImportedProduct, engine: Any)
             continue
         if r is None or r.status_code != 200 or len(r.content) > MAX_IMAGE_BYTES:
             continue
-        boxes = await asyncio.to_thread(engine.recognize, r.content, out.source.marketplace or "")
+        try:
+            boxes = await asyncio.to_thread(engine.recognize, r.content,
+                                            out.source.marketplace or "")
+        except Exception as exc:  # OCR is an extra: the card read so far stays
+            log.exception("size chart OCR failed")
+            _report(exc)
+            failed = "Не удалось распознать фото таблицы размеров (OCR)."
+            if failed not in out.warnings:
+                out.warnings.append(failed)
+            continue
         table = table_from_rows(rows_from_boxes(boxes), source="ocr")
         if table and all((t.headers, t.rows) != (table.headers, table.rows)
                          for t in out.size_tables):
