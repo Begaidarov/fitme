@@ -55,6 +55,14 @@ docker compose -f docker-compose.prod.yml logs -f backend   # миграции +
 - `https://<домен>/` — главная, `https://<домен>/admin` — вход в админку.
 - Пройдите сценарий с телефона: скрин сетки + рост/вес → результат за 10–30 секунд.
 
+Необязательно — браузер и OCR для чтения ссылок (нужно ещё ~1–1,5 ГБ RAM):
+в `.env` поставьте `IMPORT_WORKER_ENABLED=true`, `IMPORT_OCR_ENABLED=true`,
+`IMPORT_BROWSER_ENABLED=true` и запустите воркер импорта:
+```bash
+docker compose -f docker-compose.prod.yml --profile import up -d --build
+```
+На Railway это отдельный сервис `import-worker` (см. `docs/IMPORT_AUDIT.md`, раздел 4).
+
 ## 5. Обновление
 ```bash
 git pull

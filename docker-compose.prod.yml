@@ -53,6 +53,20 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # Optional: browser + OCR for the product import, apart from the API.
+  # `docker compose --profile import up -d` and IMPORT_WORKER_ENABLED=true in .env.
+  import-worker:
+    build: ./backend
+    profiles: ["import"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SERVICE_ROLE: import-worker
+    mem_limit: 1500m
+    shm_size: 256m
+    depends_on:
+      redis: { condition: service_healthy }
+
   frontend:
     build:
       context: ./frontend
