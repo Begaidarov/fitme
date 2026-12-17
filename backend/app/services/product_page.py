@@ -210,10 +210,10 @@ async def _first_json(client: httpx.AsyncClient, urls: list[str]) -> Any:
     return None
 
 
-async def _fetch_wb(
-    client: httpx.AsyncClient, product_id: str, *, reviews: bool = True
-) -> ProductPage | None:
-    nm = int(product_id)
+async def fetch_wb_card(
+    client: httpx.AsyncClient, nm: int
+) -> tuple[int, dict[str, Any]] | None:
+    """(basket host, card.json) of a WB product, or None."""
 
     async def probe(host: int) -> tuple[int, dict[str, Any]] | None:
         try:
@@ -233,14 +233,24 @@ async def _fetch_wb(
     finally:
         for t in tasks:
             t.cancel()
+    return hit if hit is not None and isinstance(hit[1], dict) else None
+
+
+def wb_photo_urls(host: int, nm: int, card: dict[str, Any]) -> list[str]:
+    count = int((card.get("media") or {}).get("photo_count") or 0)
+    return [f"{_wb_base(host, nm)}/images/big/{n}.webp" for n in range(1, count + 1)]
+
+
+async def _fetch_wb(
+    client: httpx.AsyncClient, product_id: str, *, reviews: bool = True
+) -> ProductPage | None:
+    nm = int(product_id)
+    hit = await fetch_wb_card(client, nm)
     if hit is None:
         return None
     host, card = hit
     page = parse_wb_card(card)
-    count = int((card.get("media") or {}).get("photo_count") or 0)
-    page.photo_urls = pick_photos(
-        [f"{_wb_base(host, nm)}/images/big/{n}.webp" for n in range(1, count + 1)]
-    )
+    page.photo_urls = pick_photos(wb_photo_urls(host, nm, card))
     imt = card.get("imt_id")
     if reviews and isinstance(imt, int):
         data = await _first_json(
@@ -369,22 +379,30 @@ def _component(page_html: str, name: str) -> Any:
         return None
 
 
+async def get_kaspi_page(client: httpx.AsyncClient, slug: str) -> httpx.Response | None:
+    """The Kaspi product page response; one redirect is followed, only within kaspi.kz."""
+    url = httpx.URL(f"https://kaspi.kz/shop/p/{slug}/")
+    r = await client.get(url)
+    if r.is_redirect:
+        target = url.join(r.headers.get("location", ""))
+        if target.host != "kaspi.kz":
+            return None
+        r = await client.get(target)
+    return r
+
+
 async def _fetch_kaspi(
     client: httpx.AsyncClient, slug: str, *, reviews: bool = True
 ) -> ProductPage | None:
-    url = httpx.URL(f"https://kaspi.kz/shop/p/{slug}/")
     review_task = (
         asyncio.create_task(_fetch_kaspi_reviews(client, slug.rsplit("-", 1)[-1]))
         if reviews
         else None
     )
     try:
-        r = await client.get(url)
-        if r.is_redirect:  # follow one hop, and only within kaspi.kz
-            target = url.join(r.headers.get("location", ""))
-            if target.host != "kaspi.kz":
-                return None
-            r = await client.get(target)
+        r = await get_kaspi_page(client, slug)
+        if r is None:
+            return None
         if r.status_code != 200:
             log.warning("kaspi page status", extra={"data": {"status": r.status_code}})
             return None

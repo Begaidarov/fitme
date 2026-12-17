@@ -19,6 +19,14 @@
 
 `FitResult` — см. `backend/app/schemas/fit_result.py`.
 
+## Импорт карточки товара
+| Метод | Путь | Тело / ответ |
+| --- | --- | --- |
+| POST | `/api/v1/products/import` | `{url, ocr?: bool}` → всегда 200 `ImportedProduct`: `{status (ok\|partial\|blocked\|not_found\|unsupported\|invalid_url\|throttled\|error), message, source{url, final_url, marketplace, adapter, methods[], fetched_at, cached}, product{title, brand, description, category, garment_type, sku, colors[], materials[{name, percent}], composition_text}, price{amount, currency}\|null, availability, images[{url, kind: product\|size_chart}], variants[{sku, color, size, price, availability, image}], sizes[{label, availability}], size_tables[{measurement_type: garment\|body\|unknown, unit, source: api\|html\|jsonld\|ocr, title, headers[], rows[][], evidence[]}], fit{model_height_cm, model_size, fit_type, notes[]}, missing[], warnings[], rights}`; 429 — больше `IMPORT_LIMIT_PER_HOUR` ссылок в час с IP |
+
+Значения берутся только из источника; чего нет — в `missing`. Матрица магазинов и правила —
+`docs/IMPORT_AUDIT.md`. Схема — `backend/app/schemas/product_import.py`.
+
 ## Админка (cookie `fitme_admin`, httpOnly JWT)
 | Метод | Путь | Назначение |
 | --- | --- | --- |

@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     gemini_image_model: str = "gemini-3.1-flash-image"
     gemini_timeout_seconds: float = 120.0
 
+    # Product import (POST /api/v1/products/import). Browser and OCR are optional
+    # extras: they need `playwright` / `paddleocr` installed and are off by default.
+    import_timeout_seconds: float = 12.0
+    import_cache_ttl_seconds: int = 6 * 3600
+    import_negative_cache_ttl_seconds: int = 1800
+    import_limit_per_hour: int = 30  # per client IP
+    import_host_limit_per_minute: int = 20  # per shop, all clients together
+    import_browser_enabled: bool = False
+    import_ocr_enabled: bool = False
+
     jwt_secret: SecretStr = SecretStr("dev-only-change-me")
     jwt_ttl_hours: int = 12
     admin_email: str = ""
