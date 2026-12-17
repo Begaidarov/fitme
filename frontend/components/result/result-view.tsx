@@ -3,11 +3,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 
-import { GhostWord } from "@/components/site/site-chrome";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, Button } from "@/components/ui/button";
+import { Plane } from "@/components/ui/editorial";
 import { api } from "@/lib/api";
 import {
   bodyTypeLabel,
@@ -33,9 +33,15 @@ function sortZones(zones: ZoneFit[]): ZoneFit[] {
   return [...zones].sort((a, b) => ZONE_ORDER.indexOf(a.zone) - ZONE_ORDER.indexOf(b.zone));
 }
 
+
 function ZoneChip({ status }: { status: ZoneFit["status"] }) {
   return (
-    <span className={cn("whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold", ZONE_STATUS_CLASS[status])}>
+    <span
+      className={cn(
+        "inline-flex h-8 items-center whitespace-nowrap rounded-full px-3.5 text-[13px]",
+        ZONE_STATUS_CLASS[status],
+      )}
+    >
       {ZONE_STATUS_LABEL[status]}
     </span>
   );
@@ -44,16 +50,28 @@ function ZoneChip({ status }: { status: ZoneFit["status"] }) {
 function ZoneScale({ status }: { status: ZoneFit["status"] }) {
   const pos = ZONE_MARKER[status];
   return (
-    <div aria-hidden="true" className="relative grid h-2 grid-cols-3 gap-[3px]">
-      <span className="rounded-l bg-[#F3D3C4]" />
-      <span className="bg-[#CFE3D3]" />
-      <span className="rounded-r bg-[#CFDDF0]" />
+    <div aria-hidden="true" className="relative grid h-px grid-cols-3 gap-1">
+      <span className="bg-input" />
+      <span className="bg-foreground" />
+      <span className="bg-input" />
       {pos !== null && (
         <span
-          className="absolute -top-[5px] size-[18px] -translate-x-1/2 rounded-full border-[3px] border-white bg-secondary"
+          className="absolute -top-[3px] size-[7px] -translate-x-1/2 border border-foreground bg-white"
           style={{ left: `${pos}%` }}
         />
       )}
+    </div>
+  );
+}
+
+/** H2 inside a plane: uppercase, line under it. */
+function PlaneTitle({ id, children, aside }: { id?: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4 md:pb-5">
+      <h2 id={id} className="text-[26px] font-medium uppercase leading-[0.95] tracking-[-0.04em] md:text-[40px]">
+        {children}
+      </h2>
+      {aside}
     </div>
   );
 }
@@ -67,18 +85,16 @@ function Feedback({ analysis }: { analysis: AnalysisPublic }) {
   });
   const btn = (on: boolean) =>
     cn(
-      "flex size-11 cursor-pointer items-center justify-center rounded-lg border transition-colors md:size-[52px]",
-      on
-        ? "border-primary-on-dark bg-primary-on-dark text-foreground"
-        : "border-[#6A6B63] bg-transparent text-[#F4F4F1] hover:border-[#F4F4F1]",
+      "flex size-12 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150",
+      on ? "border-foreground bg-foreground text-white" : "border-foreground bg-white text-foreground hover:bg-ghost",
     );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-band px-5 py-5 text-[#F4F4F1] md:px-8 md:py-7">
-      <div className="flex flex-col gap-1">
-        <span className="text-base font-semibold md:text-xl">
+    <Plane className="flex flex-wrap items-center justify-between gap-4 px-5 py-6 md:px-16 md:py-10">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[22px] font-medium tracking-[-0.03em] md:text-2xl">
           {value ? "Спасибо за отзыв!" : "Рекомендация помогла?"}
         </span>
-        <span className="hidden text-sm text-band-text md:inline">
+        <span className="hidden text-base text-body-2 md:inline">
           Ваша оценка помогает нам подбирать точнее.
         </span>
       </div>
@@ -90,7 +106,7 @@ function Feedback({ analysis }: { analysis: AnalysisPublic }) {
           className={btn(value === "up")}
           onClick={() => mutation.mutate("up")}
         >
-          <ThumbsUp className="size-5" strokeWidth={1.8} aria-hidden="true" />
+          <ThumbsUp className="size-5" strokeWidth={1.4} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -99,10 +115,10 @@ function Feedback({ analysis }: { analysis: AnalysisPublic }) {
           className={btn(value === "down")}
           onClick={() => mutation.mutate("down")}
         >
-          <ThumbsDown className="size-5" strokeWidth={1.8} aria-hidden="true" />
+          <ThumbsDown className="size-5" strokeWidth={1.4} aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </Plane>
   );
 }
 
@@ -140,160 +156,161 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
   const sizeNote = sizeMatch?.[1] ? sizeMatch[2] : undefined;
   const bigSize = sizeMain && sizeMain.length <= 4;
   const sizeClass = bigSize
-    ? "text-[88px] md:text-[160px]"
+    ? "text-[120px] md:text-[160px]"
     : sizeMain && sizeMain.length <= 7
-      ? "text-6xl md:text-7xl"
+      ? "text-6xl md:text-[88px]"
       : "text-4xl md:text-5xl";
+  const sizeChips = [size && !insufficient ? size : null, r.alternative_size].filter(Boolean) as string[];
 
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-8 px-5 pb-12 pt-6 md:gap-14 md:px-8 md:pb-24 md:pt-12">
+    <div className="container-fit flex flex-col gap-5 pt-2 md:gap-6 md:pt-6">
       {/* product line */}
-      <div className="flex flex-wrap items-center gap-3 md:gap-4">
-        <div className="h-[58px] w-11 shrink-0 rounded-md bg-[#E3E3DE] md:h-[72px] md:w-14" aria-hidden="true" />
-        <div className="flex min-w-0 flex-col gap-0.5 md:gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-xs">
-            {analysis.product.marketplace ?? "Товар"}
-          </span>
-          <span className="text-sm font-semibold md:text-lg">{productLine(analysis.product)}</span>
+      <Plane className="flex flex-col gap-4 px-5 py-5 md:flex-row md:items-center md:gap-8 md:px-16 md:py-7">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="h-14 w-11 shrink-0 bg-muted md:h-[72px] md:w-14" aria-hidden="true" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="mono-label">{analysis.product.marketplace ?? "Товар"}</span>
+            <span className="text-base font-medium md:text-lg">{productLine(analysis.product)}</span>
+          </div>
         </div>
         <div className="hidden flex-1 md:block" />
-        <div className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap gap-2">
           {chips.map((c) => (
-            <span key={c} className="rounded-md bg-ghost px-3 py-2 text-xs md:text-[13px]">
+            <li key={c} className="inline-flex h-9 items-center rounded-full border border-input px-3.5 text-[13px] text-body-2">
               {c}
-            </span>
+            </li>
           ))}
-        </div>
-      </div>
+        </ul>
+      </Plane>
 
-      <div className="flex flex-col gap-8 md:flex-row md:flex-wrap md:items-stretch">
+      <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* size card */}
-        <div className="flex min-w-0 flex-col gap-4 md:flex-[1_1_380px]">
-          <div className="relative flex flex-1 flex-col gap-5 overflow-hidden rounded-xl bg-secondary p-[22px] text-white md:gap-6 md:rounded-[14px] md:p-9">
-            {bigSize && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-10 -right-3.5 text-[200px] font-extrabold leading-none text-[#262624] md:-bottom-20 md:-right-7 md:text-[380px]"
-              >
-                {sizeMain}
-              </div>
-            )}
-            <span className="relative text-xs font-semibold uppercase tracking-widest text-[#BDBDB6] md:text-[13px]">
-              {insufficient ? "Размер не определён" : "Рекомендуем размер"}
-            </span>
+        <Plane className="flex flex-col gap-6 px-5 py-7 md:px-12 md:py-12">
+          <span className="mono-label">{insufficient ? "Размер не определён" : "Рекомендуем размер"}</span>
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
             {size ? (
-              <span className="relative flex flex-col gap-2">
+              <span className="flex min-w-0 flex-col gap-1">
                 <span
                   className={cn(
-                    "font-extrabold leading-[0.9] [overflow-wrap:anywhere]",
+                    "font-medium leading-[0.85] tracking-[-0.06em] [overflow-wrap:anywhere]",
                     sizeClass,
                   )}
                 >
                   {sizeMain}
                 </span>
-                {sizeNote && (
-                  <span className="text-lg font-semibold text-[#BDBDB6] md:text-2xl">{sizeNote}</span>
-                )}
+                {sizeNote && <span className="font-mono text-sm font-medium text-accent-text">{sizeNote}</span>}
               </span>
             ) : (
-              <span className="relative text-lg leading-snug md:text-xl">
+              <span className="text-lg leading-snug md:text-xl">
                 Добавьте данные из списка ниже — и мы подберём точнее.
               </span>
             )}
-            <div className="relative flex flex-wrap gap-2">
-              <span className="rounded-full bg-primary-on-dark px-3 py-2 text-xs font-bold text-foreground md:text-[13px]">
-                {VERDICT_LABEL[r.verdict]}
-              </span>
-              <span className="rounded-full border border-band-line px-3 py-2 text-xs font-semibold md:text-[13px]">
-                Уверенность: {CONFIDENCE_LABEL[r.confidence]}
-              </span>
-            </div>
-          </div>
-          {r.alternative_size && (
-            <div className="flex flex-wrap items-start gap-3.5 rounded-[10px] border border-border p-4 md:rounded-xl md:p-5">
-              <span className="flex min-w-10 max-w-full items-center justify-center rounded-md border-[1.5px] border-foreground px-2 py-2 text-lg font-extrabold [overflow-wrap:anywhere] md:min-w-12 md:text-[22px]">
-                {r.alternative_size}
-              </span>
-              <div className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Альтернатива
-                </span>
-                {r.alternative_reason && (
-                  <span className="text-sm leading-normal md:text-[15px]">{r.alternative_reason}</span>
-                )}
+            <dl className="flex min-w-0 flex-1 flex-col text-[15px]">
+              <div className="border-t border-border py-3">
+                <dt className="sr-only">Вердикт</dt>
+                <dd className="font-medium">{VERDICT_LABEL[r.verdict]}</dd>
               </div>
+              <div className="border-y border-border py-3">
+                <dt className="sr-only">Уверенность</dt>
+                <dd className="text-body-2">Уверенность: {CONFIDENCE_LABEL[r.confidence]}</dd>
+              </div>
+            </dl>
+          </div>
+          {sizeChips.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-hidden="true">
+              {sizeChips.map((s, i) => (
+                <span
+                  key={s}
+                  className={cn(
+                    "inline-flex h-10 min-w-12 items-center justify-center rounded-full border px-4 text-sm [overflow-wrap:anywhere]",
+                    i === 0 && !insufficient
+                      ? "border-foreground bg-foreground text-white"
+                      : "border-border text-foreground",
+                  )}
+                >
+                  {s}
+                </span>
+              ))}
             </div>
           )}
-        </div>
+          {r.alternative_size && (
+            <div className="flex flex-col gap-1.5 border-t border-border pt-5">
+              <span className="mono-label">
+                Альтернатива · <span className="text-foreground">{r.alternative_size}</span>
+              </span>
+              {r.alternative_reason && (
+                <span className="text-[15px] leading-normal text-body-2">{r.alternative_reason}</span>
+              )}
+            </div>
+          )}
+        </Plane>
 
         {/* zones */}
         {zones.length > 0 && (
-          <section aria-labelledby="zones-title" className="flex min-w-0 flex-col gap-4 md:flex-[999_1_560px] md:gap-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
-              <h2 id="zones-title" className="text-xl font-extrabold uppercase tracking-tight md:text-[28px]">
-                Посадка по зонам
-              </h2>
-              <div aria-hidden="true" className="hidden gap-4 text-xs text-muted-foreground md:flex">
-                <span>← тесно</span>
-                <span>в самый раз</span>
-                <span>свободно →</span>
-              </div>
-            </div>
-            <ul className="flex flex-col md:grid md:grid-cols-2 md:gap-3">
+          <Plane as="section" aria-labelledby="zones-title" className="flex min-w-0 flex-col gap-2 px-5 py-7 md:px-12 md:py-12">
+            <PlaneTitle
+              id="zones-title"
+              aside={
+                <div aria-hidden="true" className="hidden gap-4 font-mono text-[11px] font-medium uppercase tracking-[0.03em] text-muted-foreground md:flex">
+                  <span>← тесно</span>
+                  <span>в самый раз</span>
+                  <span>свободно →</span>
+                </div>
+              }
+            >
+              Посадка по зонам
+            </PlaneTitle>
+            <ul className="flex flex-col">
               {zones.map((z) => (
-                <li
-                  key={z.zone}
-                  className="flex flex-col gap-1.5 border-b border-border py-3.5 md:gap-3 md:rounded-xl md:border md:p-[18px]"
-                >
+                <li key={z.zone} className="flex flex-col gap-2.5 border-b border-border py-4 last:border-b-0">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[15px] font-semibold capitalize md:text-base md:font-bold">{z.zone}</span>
+                    <span className="text-base font-medium capitalize">{z.zone}</span>
                     <ZoneChip status={z.status} />
                   </div>
                   <div className="hidden md:block">
                     <ZoneScale status={z.status} />
                   </div>
-                  {z.note && <span className="text-[13px] leading-normal text-body-2 md:text-sm">{z.note}</span>}
+                  {z.note && <span className="text-sm leading-normal text-body-2">{z.note}</span>}
                 </li>
               ))}
             </ul>
-          </section>
+          </Plane>
         )}
       </div>
 
       {/* explanation + tips */}
-      <div className="flex flex-col gap-8 md:flex-row md:flex-wrap">
-        <section className="relative -mx-5 flex min-w-0 flex-col gap-3.5 overflow-hidden bg-surface px-5 py-7 md:mx-0 md:flex-[999_1_560px] md:gap-4 md:rounded-[14px] md:p-10">
-          <GhostWord className="-right-2.5 -top-2.5 hidden text-[140px] text-muted md:block">Почему</GhostWord>
-          <h2 className="relative text-xl font-extrabold uppercase tracking-tight md:text-[28px]">
-            {size && !insufficient ? `Почему ${size}` : "Что мы увидели"}
-          </h2>
-          <div className="relative flex max-w-[680px] flex-col gap-3.5 text-[15px] leading-relaxed md:text-[17px] [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
+      <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Plane as="section" className="flex min-w-0 flex-col gap-5 px-5 py-7 md:px-12 md:py-12">
+          <PlaneTitle>{size && !insufficient ? `Почему ${size}` : "Что мы увидели"}</PlaneTitle>
+          <div className="flex max-w-[680px] flex-col gap-4 text-base leading-[1.5] text-body-2 md:text-[17px] [&_strong]:font-medium [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:pl-5">
             <ReactMarkdown skipHtml>{r.explanation}</ReactMarkdown>
           </div>
-        </section>
-        <div className="flex min-w-0 flex-col gap-6 md:flex-[1_1_360px]">
+        </Plane>
+        <div className="flex min-w-0 flex-col gap-5 md:gap-6">
           {r.style_tips.length > 0 && (
-            <section className="flex flex-col gap-3.5 md:gap-4">
-              <h2 className="text-xl font-extrabold uppercase">Советы по стилю</h2>
-              <ol className="flex flex-col gap-3 md:gap-3.5">
+            <Plane as="section" className="flex flex-col gap-2 px-5 py-7 md:px-12 md:py-12">
+              <PlaneTitle>Советы по стилю</PlaneTitle>
+              <ol className="flex flex-col">
                 {r.style_tips.map((tip, i) => (
-                  <li
-                    key={tip}
-                    className="flex gap-3.5 border-border pb-3 text-sm leading-normal md:border-b md:text-[15px] md:last:border-b-0"
-                  >
-                    <span className="font-bold text-primary">{String(i + 1).padStart(2, "0")}</span>
-                    <span>{tip}</span>
+                  <li key={tip} className="flex gap-5 border-b border-border py-4 text-[15px] leading-normal last:border-b-0">
+                    <span className="w-6 shrink-0 pt-0.5 font-mono text-[13px] font-medium text-accent-text">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-body-2">{tip}</span>
                   </li>
                 ))}
               </ol>
-            </section>
+            </Plane>
           )}
           {r.missing_data.length > 0 && (
-            <section className="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-[#BDBDB6] p-[18px] md:rounded-xl md:p-5">
-              <h2 className="text-sm font-bold md:text-[15px]">Чего не хватило для точности</h2>
-              <ul className="list-disc pl-[18px] text-sm leading-relaxed text-body-2">
+            <section className="flex flex-col gap-3 border border-dashed border-foreground/40 bg-field px-5 py-6 md:px-8 md:py-8">
+              <h2 className="mono-label text-foreground">Чего не хватило для точности</h2>
+              <ul className="flex flex-col gap-1.5 text-[15px] leading-normal text-body-2">
                 {r.missing_data.map((m) => (
-                  <li key={m}>{m}</li>
+                  <li key={m} className="flex gap-2.5">
+                    <span aria-hidden="true" className="mt-2 size-1 shrink-0 bg-foreground" />
+                    {m}
+                  </li>
                 ))}
               </ul>
               {insufficient && (
@@ -316,6 +333,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
         <Button asChild size="lg">
           <Link href="/" className="no-underline">
             Проверить другую вещь
+            <ArrowUpRight />
           </Link>
         </Button>
         <Button size="lg" variant="outline" onClick={onShare}>

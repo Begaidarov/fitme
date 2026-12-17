@@ -56,7 +56,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-surface lg:flex-row">
       <aside className="flex shrink-0 flex-col gap-4 bg-band px-4 py-4 lg:w-[260px] lg:gap-7 lg:py-7">
         <span className="px-3.5 text-[22px] text-white">
-          <Logo dark className="text-[22px]" /> <span className="text-[15px] font-normal text-[#A9A99F]">admin</span>
+          <Logo className="text-[22px]" /> <span className="text-[15px] font-normal text-[#A9A99F]">admin</span>
         </span>
         <nav aria-label="Разделы" className="flex gap-1 overflow-x-auto lg:flex-col">
           {NAV.map(({ href, label, icon: Icon }) => {

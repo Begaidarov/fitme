@@ -25,7 +25,7 @@ export function LinkHint({ info, reading }: { info: ProductPreview | null; readi
   if (info.status !== "ok" && info.status !== "partial") {
     return (
       <FieldHint id="link-hint" className="flex gap-1.5 text-foreground" role="status">
-        <CircleAlert className="mt-px size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+        <CircleAlert className="mt-px size-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
         <span>{info.message}</span>
       </FieldHint>
     );
@@ -40,7 +40,7 @@ export function LinkHint({ info, reading }: { info: ProductPreview | null; readi
   if (info.size_table) found.push("таблицу размеров");
   return (
     <FieldHint id="link-hint" className="flex gap-1.5" role="status">
-      <CircleCheck className="mt-px size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+      <CircleCheck className="mt-px size-3.5 shrink-0 text-foreground" strokeWidth={1.6} aria-hidden="true" />
       <span>
         Нашли карточку{info.title ? ` «${clip(info.title, MAX_TITLE)}»` : ""}.
         {found.length ? ` Учтём ${found.join(" и ")}.` : ""}

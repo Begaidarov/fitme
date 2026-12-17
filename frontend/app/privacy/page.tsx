@@ -9,11 +9,12 @@ export default function PrivacyPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[760px] px-5 py-12 md:py-20">
-        <h1 className="mb-8 text-[28px] font-extrabold uppercase leading-tight md:text-[40px]">
+      <main className="container-fit pt-2 md:pt-6">
+        <div className="mx-auto max-w-[920px] bg-white px-5 py-8 md:px-16 md:py-14">
+        <h1 className="mb-8 border-b border-border pb-6 text-[32px] font-medium uppercase leading-[0.95] tracking-[-0.045em] md:text-[56px]">
           Политика конфиденциальности
         </h1>
-        <div className="flex flex-col gap-5 text-[15px] leading-relaxed text-body-2 [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-foreground">
+        <div className="flex flex-col gap-5 text-base leading-[1.5] text-body-2 [&_h2]:mt-4 [&_h2]:text-[22px] [&_h2]:font-medium [&_h2]:tracking-[-0.03em] [&_h2]:text-foreground">
           <p>
             Оператор: [НАЗВАНИЕ ОРГАНИЗАЦИИ / ИП], [ИНН], [АДРЕС]. Контакт для вопросов о данных:
             [EMAIL].
@@ -55,6 +56,7 @@ export default function PrivacyPage() {
             Вы можете запросить удаление данных конкретного подбора, написав на [EMAIL] и указав
             ссылку на результат.
           </p>
+        </div>
         </div>
       </main>
       <SiteFooter />

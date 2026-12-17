@@ -38,11 +38,13 @@ function TryOnResult({
         type="button"
         aria-label={`Убрать примерку размера ${size}`}
         onClick={onRemove}
-        className="absolute right-2 top-2 z-10 flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/90 text-foreground shadow"
+        className="absolute right-0 top-0 z-10 flex size-11 cursor-pointer items-start justify-end p-1.5"
       >
-        <X className="size-4" aria-hidden="true" />
+        <span className="flex size-6 items-center justify-center bg-foreground text-white">
+          <X className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+        </span>
       </button>
-      <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-xl bg-ghost">
+      <div className="flex aspect-[3/4] items-center justify-center overflow-hidden bg-muted">
         {data?.status === "done" && data.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- private, per-user picture from the API
           <img
@@ -64,7 +66,7 @@ function TryOnResult({
         )}
       </div>
       <figcaption className="flex flex-col gap-1">
-        <span className="text-sm font-bold">Размер {size}</span>
+        <span className="mono-label text-foreground">Размер {size}</span>
         {data?.fit_summary && (
           <span className="text-[13px] leading-normal text-body-2">
             {data.fit_summary}
@@ -195,16 +197,16 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
   return (
     <section
       aria-labelledby="try-on-title"
-      className="flex flex-col gap-5 rounded-[14px] border border-border p-5 md:gap-6 md:p-9"
+      className="flex flex-col gap-6 bg-white px-5 py-7 md:gap-8 md:px-16 md:py-12"
     >
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-3 border-b border-border pb-5">
         <h2
           id="try-on-title"
-          className="text-xl font-extrabold uppercase tracking-tight md:text-[28px]"
+          className="text-[26px] font-medium uppercase leading-[0.95] tracking-[-0.04em] md:text-[40px]"
         >
           Примерить на себе
         </h2>
-        <p className="max-w-[680px] text-sm leading-relaxed text-body-2 md:text-[15px]">
+        <p className="max-w-[680px] text-base leading-[1.5] text-body-2">
           Загрузите своё фото — покажем, как вещь сядет именно на вас в
           выбранном размере. Если она будет велика, мала или коротка, это будет
           видно на картинке.
@@ -216,7 +218,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
           <div>
             <span
               id="try-size-label"
-              className="mb-2 block text-[13px] font-semibold"
+              className="mono-label mb-2.5 block"
             >
               Размер
             </span>
@@ -235,10 +237,10 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                     aria-checked={on}
                     onClick={() => setSize(s.size)}
                     className={cn(
-                      "min-w-12 cursor-pointer rounded-md border px-3 py-2 text-sm font-bold [overflow-wrap:anywhere] transition-colors",
+                      "min-h-11 min-w-12 cursor-pointer rounded-full border px-4 text-sm [overflow-wrap:anywhere] transition-colors duration-150",
                       on
-                        ? "border-secondary bg-secondary text-white"
-                        : "border-input bg-white hover:border-foreground",
+                        ? "border-foreground bg-foreground text-white"
+                        : "border-border bg-white hover:border-foreground",
                     )}
                   >
                     {s.size}
@@ -252,7 +254,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
           </div>
 
           <div>
-            <span className="mb-2 block text-[13px] font-semibold">
+            <span className="mono-label mb-2.5 block">
               Ваше фото
             </span>
             <input
@@ -270,25 +272,26 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-dashed border-input bg-white p-3 text-left hover:border-foreground"
+              className="flex w-full cursor-pointer items-center gap-4 border border-dashed border-border bg-field p-3 text-left transition-colors duration-150 hover:border-foreground"
             >
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- local blob preview
                 <img
                   src={photo.preview}
                   alt=""
-                  className="h-20 w-15 shrink-0 rounded object-cover"
+                  className="h-20 w-15 shrink-0 object-cover"
                 />
               ) : (
-                <span className="flex h-20 w-15 shrink-0 items-center justify-center rounded bg-ghost">
+                <span className="flex h-20 w-15 shrink-0 items-center justify-center bg-muted">
                   <ImagePlus
-                    className="size-6 text-muted-foreground"
+                    className="size-6"
+                    strokeWidth={1.4}
                     aria-hidden="true"
                   />
                 </span>
               )}
               <span className="flex flex-col gap-0.5 text-sm">
-                <span className="font-semibold">
+                <span className="font-medium">
                   {photo
                     ? photo.error
                       ? "Выбрать другое фото"
@@ -317,7 +320,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-secondary"
+                className="mt-0.5 size-4 shrink-0 accent-[#0b0b0f]"
               />
               <span>
                 Согласен(на) на обработку фото: оно будет отправлено в сервис
@@ -365,7 +368,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
               </p>
             </div>
           ) : (
-            <div className="flex h-full min-h-40 items-center justify-center rounded-xl bg-ghost px-6 text-center text-sm text-muted-foreground">
+            <div className="flex h-full min-h-40 items-center justify-center border border-dashed border-border bg-field px-6 text-center text-sm text-muted-foreground">
               Здесь появится примерка. Можно сравнить несколько размеров.
             </div>
           )}

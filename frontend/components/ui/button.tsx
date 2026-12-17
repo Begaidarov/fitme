@@ -4,22 +4,23 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** Pills: black (main), outline (second), ghost (quiet). 48px tall, uppercase 14px. */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-md font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:shrink-0",
+  "inline-flex cursor-pointer items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-medium uppercase tracking-[0.02em] transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        dark: "bg-secondary text-secondary-foreground hover:bg-black",
-        outline: "border-[1.5px] border-foreground bg-white text-foreground hover:bg-surface",
-        ghost: "border border-input bg-white text-foreground hover:bg-surface",
-        link: "text-primary underline-offset-4 hover:underline",
+        primary: "bg-foreground text-white hover:bg-primary-hover",
+        dark: "bg-foreground text-white hover:bg-primary-hover",
+        outline: "border border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-white",
+        ghost: "border border-input bg-white text-foreground hover:border-foreground",
+        link: "h-auto px-0 normal-case tracking-normal text-foreground underline underline-offset-4 hover:no-underline",
       },
       size: {
-        lg: "h-14 px-7 text-base",
-        md: "h-11 px-[18px] text-sm",
-        sm: "h-9 px-3.5 text-[13px]",
-        icon: "h-11 w-11 p-0",
+        lg: "h-12 px-6 text-sm",
+        md: "h-11 px-5 text-sm",
+        sm: "h-11 px-4 text-[13px]",
+        icon: "size-11 p-0",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },
@@ -39,5 +40,22 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   },
 );
 Button.displayName = "Button";
+
+/** The ↗ arrow at the end of main buttons and "( Смотреть )" links. */
+export function ArrowUpRight({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="square"
+      aria-hidden="true"
+      className={cn("size-4", className)}
+    >
+      <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6" />
+    </svg>
+  );
+}
 
 export { buttonVariants };

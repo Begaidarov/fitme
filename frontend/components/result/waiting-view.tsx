@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { GhostWord } from "@/components/site/site-chrome";
+import { Plane } from "@/components/ui/editorial";
 import { FIT_PREFERENCE_LABEL } from "@/lib/labels";
 import type { AnalysisPublic } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -42,75 +42,71 @@ export function WaitingView({ analysis }: { analysis?: AnalysisPublic }) {
   const pct = Math.round(((step + 0.5) / STEPS.length) * 100);
 
   return (
-    <div className="relative mx-auto flex max-w-[560px] flex-col gap-7 overflow-hidden px-5 pb-16 pt-9">
-      <GhostWord className="-left-2 bottom-4 text-[110px]">Подбор</GhostWord>
-
-      {analysis && (
-        <div className="relative flex items-center gap-3.5 rounded-[10px] bg-surface p-3">
-          <div className="h-[68px] w-[52px] shrink-0 rounded-md bg-[#E3E3DE]" aria-hidden="true" />
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {analysis.product.marketplace ?? "Товар"}
-            </span>
-            <span className="truncate text-sm font-semibold">{productLine(analysis.product)}</span>
-            <span className="text-xs text-muted-foreground">{buyerLine(analysis.buyer)}</span>
+    <div className="container-fit pt-2 md:pt-6">
+      <Plane className="mx-auto flex max-w-[760px] flex-col gap-8 px-5 py-8 md:px-16 md:py-14">
+        {analysis && (
+          <div className="flex items-center gap-4 border-b border-border pb-6">
+            <div className="h-[68px] w-[52px] shrink-0 bg-muted" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="mono-label">{analysis.product.marketplace ?? "Товар"}</span>
+              <span className="truncate text-base font-medium">{productLine(analysis.product)}</span>
+              <span className="text-[13px] text-muted-foreground">{buyerLine(analysis.buyer)}</span>
+            </div>
           </div>
+        )}
+
+        <div className="flex flex-col gap-3">
+          <h1 className="text-[36px] font-medium uppercase leading-[0.95] tracking-[-0.045em] md:text-[56px]">
+            Подбираем размер
+          </h1>
+          <p className="text-base leading-[1.5] text-body-2">
+            Обычно это занимает 10–30 секунд. Страницу можно не закрывать.
+          </p>
         </div>
-      )}
 
-      <div className="relative flex flex-col gap-2.5">
-        <h1 className="text-[28px] font-extrabold uppercase leading-[1.1] tracking-[-0.02em] md:text-4xl">
-          Подбираем размер
-        </h1>
-        <p className="text-sm leading-normal text-body-2">
-          Обычно это занимает 10–30 секунд. Страницу можно не закрывать.
-        </p>
-      </div>
+        <div
+          role="progressbar"
+          aria-label="Прогресс анализа"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          className="h-0.5 bg-input"
+        >
+          <div className="h-full bg-foreground transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        </div>
 
-      <div
-        role="progressbar"
-        aria-label="Прогресс анализа"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        className="relative h-1.5 overflow-hidden rounded-full bg-border"
-      >
-        <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${pct}%` }} />
-      </div>
-
-      <ol aria-live="polite" className="relative flex flex-col gap-[18px]">
-        {STEPS.map((label, i) => {
-          const done = i < step;
-          const active = i === step;
-          return (
-            <li key={label} className="flex items-center gap-3.5">
-              {done ? (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-white">
-                  <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+        <ol aria-live="polite" className="flex flex-col">
+          {STEPS.map((label, i) => {
+            const done = i < step;
+            const active = i === step;
+            return (
+              <li key={label} className="flex items-center gap-5 border-b border-border py-4 last:border-b-0">
+                <span className="w-6 shrink-0 font-mono text-[13px] font-medium text-accent-text">
+                  {String(i + 1).padStart(2, "0")}
                 </span>
-              ) : active ? (
-                <span className="size-7 shrink-0 animate-spin rounded-full border-[3px] border-[#F3D3C4] border-t-primary" />
-              ) : (
-                <span className="size-7 shrink-0 rounded-full border-[1.5px] border-input" />
-              )}
-              <span
-                className={cn(
-                  "text-[15px]",
-                  active ? "font-bold" : "font-medium",
-                  !done && !active && "text-muted-foreground",
-                )}
-              >
-                {label}
-                {done && <span className="sr-only"> — готово</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                <span
+                  className={cn(
+                    "flex-1 text-base",
+                    active ? "font-medium" : done ? "text-body-2" : "text-muted-foreground",
+                  )}
+                >
+                  {label}
+                  {done && <span className="sr-only"> — готово</span>}
+                </span>
+                {done ? (
+                  <Check className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                ) : active ? (
+                  <span className="size-4 shrink-0 animate-spin rounded-full border border-input border-t-foreground" />
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
 
-      <p className="relative mt-6 text-center text-xs leading-normal text-muted-foreground">
-        Ваши фото используются только для этого подбора и удаляются автоматически.
-      </p>
+        <p className="text-[13px] leading-normal text-muted-foreground">
+          Ваши фото используются только для этого подбора и удаляются автоматически.
+        </p>
+      </Plane>
     </div>
   );
 }

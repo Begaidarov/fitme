@@ -4,7 +4,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
-import { GhostWord, Logo } from "@/components/site/site-chrome";
+import { Logo } from "@/components/site/site-chrome";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
@@ -63,9 +63,8 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <div className="relative flex flex-col justify-between gap-10 overflow-hidden bg-band p-8 text-[#F4F4F1] md:flex-1 md:p-12">
         <span className="relative text-[26px]">
-          <Logo dark /> <span className="font-normal text-[#A9A99F]">admin</span>
+          <Logo /> <span className="font-normal text-[#A9A99F]">admin</span>
         </span>
-        <GhostWord className="-left-4 bottom-20 hidden text-[220px] text-[#363731] md:block">Admin</GhostWord>
         <div className="relative hidden max-w-[440px] flex-col gap-3 md:flex">
           <span className="text-[40px] font-light leading-tight">Промпты, параметры и история анализов</span>
           <span className="text-[15px] leading-relaxed text-band-text">

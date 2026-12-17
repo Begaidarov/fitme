@@ -1,15 +1,16 @@
 "use client";
 
-import { Camera, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
 
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
+import { CameraIcon } from "./upload-grid";
 import type { UploadItem } from "./use-uploads";
 
-/** The trigger that sits in the "Рост / Вес" row: thumbnail + status, same height as inputs. */
+/** The trigger that sits in the "Рост / Вес" block: thumbnail + status, same height as inputs. */
 export function PhotoField({
   item,
   onPick,
@@ -31,7 +32,7 @@ export function PhotoField({
         : "Фото добавлено";
   return (
     <div>
-      <span id="photo-label" className="mb-2 block text-[13px] font-semibold">
+      <span id="photo-label" className="mono-label mb-2.5 block">
         Ваше фото
       </span>
       <input
@@ -53,35 +54,25 @@ export function PhotoField({
           aria-describedby={error ? "photo-error" : undefined}
           onClick={() => input.current?.click()}
           className={cn(
-            "flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-md border border-input bg-white px-3 text-left text-[15px] transition-colors hover:border-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
-            (error || item?.status === "error") && "border-destructive",
-            item && "pr-10",
+            "flex h-12 w-full cursor-pointer items-center gap-3 rounded-full border border-dashed border-border bg-field pl-4 pr-5 text-left text-base transition-colors duration-150 hover:border-foreground",
+            (error || item?.status === "error") && "border-solid border-foreground",
+            item && "pr-12",
           )}
         >
           {item?.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-            <img
-              src={item.previewUrl}
-              alt=""
-              className="h-9 w-7 shrink-0 rounded-sm object-cover"
-            />
+            <img src={item.previewUrl} alt="" className="size-8 shrink-0 object-cover" />
           ) : item?.status === "uploading" ? (
-            <Loader2
-              className="size-5 shrink-0 animate-spin text-muted-foreground"
-              aria-hidden="true"
-            />
+            <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden="true" />
           ) : (
-            <Camera
-              className="size-5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <CameraIcon className="size-5 shrink-0" />
           )}
           <span
             id="photo-status"
             className={cn(
               "min-w-0 flex-1 truncate",
               !item && "text-muted-foreground",
-              item?.status === "error" && "text-destructive text-sm",
+              item?.status === "error" && "text-sm",
             )}
           >
             {status}
@@ -92,9 +83,9 @@ export function PhotoField({
             type="button"
             aria-label="Убрать фото"
             onClick={onRemove}
-            className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-ghost hover:text-foreground"
+            className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center transition-opacity duration-150 hover:opacity-60"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="size-4" strokeWidth={1.6} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -120,7 +111,7 @@ export function PhotoConsent({
   const tryOn = Boolean(provider);
   if (!hasPhoto) {
     return (
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-[13px] leading-normal text-muted-foreground">
         Фото — по желанию: в полный рост, один человек, в облегающей одежде.{" "}
         {tryOn
           ? "По нему покажем, как вещь сядет именно на вас."
@@ -129,12 +120,12 @@ export function PhotoConsent({
     );
   }
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-body-2">
+    <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-normal text-body-2">
       <input
         type="checkbox"
         checked={consent}
         onChange={(e) => onConsent(e.target.checked)}
-        className="mt-0.5 size-4 shrink-0 accent-secondary"
+        className="mt-0.5 size-4 shrink-0 accent-[#0b0b0f]"
       />
       <span>
         Согласен(на) на обработку фото: по нему ИИ оценит фигуру
@@ -144,7 +135,7 @@ export function PhotoConsent({
             })`
           : ""}
         . Фото удалится через {retentionDays} дн.{" "}
-        <Link href="/privacy" className="underline">
+        <Link href="/privacy" className="underline underline-offset-2">
           Подробнее
         </Link>
       </span>

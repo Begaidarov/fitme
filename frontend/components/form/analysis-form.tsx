@@ -2,15 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, ArrowRight, ChevronDown, Info, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { GhostWord } from "@/components/site/site-chrome";
-import { Button } from "@/components/ui/button";
+import { SECTIONS } from "@/components/site/hero";
+import { ArrowUpRight, Button } from "@/components/ui/button";
+import { Bracket, chipClass, Counter, StepProgress } from "@/components/ui/editorial";
 import { FieldError, FieldHint, Input, Label, Textarea } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -359,31 +360,30 @@ export function AnalysisForm() {
   const err = (name: keyof FormValues) => errors[name]?.message;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      {/* ---------- Block 2: product ---------- */}
-      <section id="product" className="relative scroll-mt-4 border-t border-border">
-        <GhostWord className="right-[-10px] top-[18px] text-[96px] md:right-[-20px] md:top-10 md:text-[200px]">
-          Товар
-        </GhostWord>
-        <div className="relative mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 md:flex-row md:flex-wrap md:gap-14 md:px-8 md:py-24">
-          <div className="flex min-w-0 flex-col gap-2 md:flex-[1_1_300px] md:gap-4">
-            <span className="text-[13px] font-semibold text-primary md:text-sm">Шаг 1 из 3</span>
-            <h2 className="text-[26px] font-extrabold uppercase leading-[1.1] tracking-[-0.02em] md:text-[40px]">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="container-fit flex flex-col gap-5 pt-20 md:gap-6 md:pt-[120px]">
+      {/* ---------- Step 1: product ---------- */}
+      <section id="product" aria-labelledby="product-title" className="scroll-mt-4 bg-white px-5 py-8 md:px-16 md:py-14">
+        <StepHead step={1} title="Что за вещь" n={3} />
+        <div className="mt-8 grid gap-8 md:mt-12 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+          <div className="flex flex-col gap-4 md:sticky md:top-8 md:self-start">
+            <h2
+              id="product-title"
+              className="text-[32px] font-medium uppercase leading-[0.95] tracking-[-0.04em] md:text-[48px]"
+            >
               Что за вещь
             </h2>
-            <p className="text-sm leading-relaxed text-body-2 md:text-base">
+            <p className="text-base leading-[1.5] text-body-2 md:text-lg">
               Вставьте ссылку на товар. Скрин размерной сетки или отзывов — по желанию: с ним
               ответ точнее.
             </p>
             {productRequired && (
-              <div className="mt-2 hidden items-start gap-2.5 rounded-lg bg-ghost px-4 py-3.5 md:flex">
-                <Info className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden="true" />
-                <span className="text-sm leading-normal">Достаточно ссылки или одного скрина.</span>
-              </div>
+              <p className="mt-2 hidden border-l border-foreground pl-4 text-[15px] leading-normal md:block">
+                Достаточно ссылки или одного скрина.
+              </p>
             )}
           </div>
 
-          <div className="flex min-w-0 flex-col gap-6 md:flex-[999_1_640px] md:gap-7">
+          <div className="flex min-w-0 flex-col gap-8">
             <div>
               <Label htmlFor="source_url">Ссылка на товар</Label>
               <Input
@@ -400,9 +400,9 @@ export function AnalysisForm() {
             </div>
 
             <div>
-              <span id="screens-label" className="mb-2 block text-[13px] font-semibold">
+              <span id="screens-label" className="mono-label mb-2.5 block">
                 Скрины товара{" "}
-                <span className="font-normal text-muted-foreground">
+                <span className="normal-case">
                   — необязательно, до {config.max_screens}: сетка, карточка, отзывы
                 </span>
               </span>
@@ -420,30 +420,29 @@ export function AnalysisForm() {
               </FieldHint>
               <FieldError message={screensError} />
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* ---------- Block 3: buyer ---------- */}
-      <section id="buyer" className="relative bg-surface">
-        <GhostWord className="right-[-6px] top-3 text-[96px] text-muted md:left-[-20px] md:right-auto md:top-10 md:text-[200px]">
-          Вы
-        </GhostWord>
-        <div className="relative mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-10 md:flex-row md:flex-wrap md:gap-14 md:px-8 md:py-24">
-          <div className="flex min-w-0 flex-col gap-2 md:flex-[1_1_300px] md:gap-4 md:pt-[120px]">
-            <span className="text-[13px] font-semibold text-primary md:text-sm">Шаг 2 из 3</span>
-            <h2 className="text-[26px] font-extrabold uppercase leading-[1.1] tracking-[-0.02em] md:text-[40px]">
+      {/* ---------- Step 2: buyer ---------- */}
+      <section id="buyer" aria-labelledby="buyer-title" className="scroll-mt-4 bg-white px-5 py-8 md:px-16 md:py-14">
+        <StepHead step={2} title="Ваши параметры" n={4} />
+        <div className="mt-8 grid gap-8 md:mt-12 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16">
+          <div className="flex flex-col gap-4 md:sticky md:top-8 md:self-start">
+            <h2
+              id="buyer-title"
+              className="text-[32px] font-medium uppercase leading-[0.95] tracking-[-0.04em] md:text-[48px]"
+            >
               Ваши параметры
             </h2>
-            <p className="text-sm leading-relaxed text-body-2 md:text-base">
+            <p className="text-base leading-[1.5] text-body-2 md:text-lg">
               Рост и вес обязательны. С обхватами рекомендация точнее.
             </p>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-6 md:flex-[999_1_640px] md:gap-7 md:rounded-lg md:bg-white md:p-10">
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
-              <div className="col-span-2 md:col-span-1">
+          <div className="flex min-w-0 flex-col gap-9">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:gap-x-4">
+              <div className="col-span-2">
                 <PhotoField
                   item={photoItem}
                   onPick={(files) => {
@@ -461,7 +460,7 @@ export function AnalysisForm() {
               </div>
               <div>
                 <Label htmlFor="height_cm">
-                  Рост, см <span className="text-primary">*</span>
+                  Рост, см <span aria-hidden="true">*</span>
                 </Label>
                 <Input
                   id="height_cm"
@@ -475,7 +474,7 @@ export function AnalysisForm() {
               </div>
               <div>
                 <Label htmlFor="weight_kg">
-                  Вес, кг <span className="text-primary">*</span>
+                  Вес, кг <span aria-hidden="true">*</span>
                 </Label>
                 <Input
                   id="weight_kg"
@@ -487,8 +486,8 @@ export function AnalysisForm() {
                 />
                 <FieldError message={err("weight_kg")} />
               </div>
-              <div className="col-span-2 md:col-span-1">
-                <span id="body-type-label" className="mb-2 block text-[13px] font-semibold">
+              <div className="col-span-2">
+                <span id="body-type-label" className="mono-label mb-2.5 block">
                   Пол и тип фигуры
                 </span>
                 <button
@@ -496,7 +495,7 @@ export function AnalysisForm() {
                   aria-labelledby="body-type-label body-type-value"
                   aria-haspopup="dialog"
                   onClick={() => bodyPicker.current?.showModal()}
-                  className="flex h-12 w-full cursor-pointer items-center gap-2.5 rounded-md border border-input bg-white px-3 text-left text-[15px] transition-colors hover:border-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  className="flex h-12 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full border border-input bg-field pl-5 pr-4 text-left text-base transition-colors duration-150 hover:border-foreground"
                 >
                   {gender && bodyType ? (
                     // Head-to-waist crop of the chosen figure.
@@ -506,7 +505,7 @@ export function AnalysisForm() {
                         alt=""
                         width={200}
                         height={380}
-                        className="h-[76px] w-auto max-w-none -translate-x-[4px]"
+                        className="h-[76px] w-auto max-w-none -translate-x-[4px] grayscale"
                       />
                     </span>
                   ) : null}
@@ -524,10 +523,10 @@ export function AnalysisForm() {
                       .filter(Boolean)
                       .join(" · ") || "Выбрать"}
                   </span>
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <ChevronDown className="size-4 shrink-0" strokeWidth={1.4} aria-hidden="true" />
                 </button>
               </div>
-              <div className="col-span-2 md:col-span-4">
+              <div className="col-span-2">
                 <PhotoConsent
                   hasPhoto={Boolean(photoItem && photoItem.status !== "error")}
                   consent={photoConsent}
@@ -542,17 +541,15 @@ export function AnalysisForm() {
             </div>
 
             <div>
-              <span id="garment-label" className="mb-2 block text-[13px] font-semibold">
+              <span id="garment-label" className="mono-label mb-2.5 block">
                 Тип вещи{" "}
-                <span className="font-normal text-muted-foreground">
-                  — по нему спросим только нужные мерки
-                </span>
+                <span className="normal-case">— по нему спросим только нужные мерки</span>
               </span>
               <div
                 role="group"
                 aria-labelledby="garment-label"
                 aria-describedby="garment-hint"
-                className="grid grid-cols-2 gap-2 md:grid-cols-4"
+                className="grid grid-cols-2 gap-2"
               >
                 {GARMENT_TYPES.map((g) => {
                   const on = garmentType === g.value;
@@ -565,15 +562,10 @@ export function AnalysisForm() {
                         setValue("garment_type", on ? "" : g.value);
                         setDetectedType(null);
                       }}
-                      className={cn(
-                        "flex cursor-pointer flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors",
-                        on
-                          ? "border-secondary bg-secondary text-white"
-                          : "border-input bg-white text-foreground hover:border-foreground",
-                      )}
+                      className={chipClass(on, "flex-col items-start rounded-[28px] px-5 py-2.5 text-left")}
                     >
-                      <span className="text-sm font-semibold">{g.label}</span>
-                      <span className={cn("text-xs", on ? "text-white/80" : "text-muted-foreground")}>
+                      <span className="text-[15px] font-medium">{g.label}</span>
+                      <span className={cn("text-xs leading-snug", on ? "text-white/80" : "text-muted-foreground")}>
                         {g.hint}
                       </span>
                     </button>
@@ -598,20 +590,20 @@ export function AnalysisForm() {
             </div>
 
             <fieldset>
-              <legend className="mb-2 block text-[13px] font-semibold">
+              <legend className="mono-label mb-2.5 block">
                 Мерки, см
                 {garmentType && (
-                  <span className="font-normal text-muted-foreground">
+                  <span className="normal-case">
                     {" "}
                     — только нужные для типа «
                     {GARMENT_TYPES.find((g) => g.value === garmentType)?.label}»
                   </span>
                 )}
               </legend>
-              <div className={cn("grid grid-cols-2 gap-2 md:gap-3", MEASURE_GRID[measures.length])}>
+              <div className={cn("grid grid-cols-2 gap-x-3 gap-y-4", MEASURE_GRID[measures.length])}>
                 {measures.map((name) => (
                   <div key={name}>
-                    <label htmlFor={name} className="mb-1.5 block text-xs text-muted-foreground">
+                    <label htmlFor={name} className="mb-1.5 block text-[13px] text-body-2">
                       {MEASURE_LABEL[name]}
                     </label>
                     <Input
@@ -634,9 +626,9 @@ export function AnalysisForm() {
               <button
                 type="button"
                 onClick={() => guide.current?.showModal()}
-                className="mt-2.5 cursor-pointer text-[13px] text-primary underline underline-offset-2 hover:text-primary-hover"
+                className="mt-2 inline-flex min-h-11 cursor-pointer items-center text-[15px] text-foreground transition-opacity duration-150 hover:opacity-60"
               >
-                Как правильно снять мерки
+                <Bracket>Как правильно снять мерки</Bracket>
               </button>
             </fieldset>
 
@@ -652,7 +644,7 @@ export function AnalysisForm() {
             <div>
               <Label htmlFor="reference_item">
                 Вещь, которая хорошо на вас сидит{" "}
-                <span className="font-normal text-muted-foreground">— необязательно</span>
+                <span className="normal-case">— необязательно</span>
               </Label>
               <Input
                 id="reference_item"
@@ -670,10 +662,10 @@ export function AnalysisForm() {
             </div>
 
             <div>
-              <span id="fit-label" className="mb-2 block text-[13px] font-semibold">
+              <span id="fit-label" className="mono-label mb-2.5 block">
                 Как хотите, чтобы сидело
               </span>
-              <div role="group" aria-labelledby="fit-label" className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+              <div role="group" aria-labelledby="fit-label" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {FIT_PREFERENCES.map((f) => {
                   const on = fitPreference === f.value;
                   return (
@@ -682,12 +674,7 @@ export function AnalysisForm() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => setValue("fit_preference", on ? "" : f.value)}
-                      className={cn(
-                        "h-12 cursor-pointer rounded-full border px-5 text-sm font-semibold transition-colors md:h-11",
-                        on
-                          ? "border-secondary bg-secondary text-white"
-                          : "border-input bg-white text-foreground hover:border-foreground",
-                      )}
+                      className={chipClass(on)}
                     >
                       {f.label}
                     </button>
@@ -705,21 +692,19 @@ export function AnalysisForm() {
               />
             </div>
 
-            <div className="flex flex-col gap-3 border-border pt-2 md:flex-row md:flex-wrap md:items-center md:gap-5 md:border-t md:pt-7">
-              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full md:w-auto md:px-8">
+            <div className="flex flex-col gap-3 border-t border-border pt-8 md:flex-row md:flex-wrap md:items-center md:gap-6">
+              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full md:w-auto">
                 {isSubmitting ? (
-                  <Loader2 className="size-[18px] animate-spin" aria-hidden="true" />
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : null}
                 Получить рекомендацию
-                {!isSubmitting && <ArrowRight className="size-[18px]" aria-hidden="true" />}
+                {!isSubmitting && <ArrowUpRight />}
               </Button>
-              <span className="text-center text-[13px] text-muted-foreground">
-                Ответ придёт за 10–30 секунд
-              </span>
+              <span className="mono-label text-center">Ответ придёт за 10–30 секунд</span>
             </div>
             {formError && (
-              <div role="alert" className="flex items-center gap-2.5 rounded-md bg-fit-tight-bg px-3.5 py-3 text-sm text-fit-tight-fg">
-                <AlertCircle className="size-[18px] shrink-0" aria-hidden="true" />
+              <div role="alert" className="flex items-center gap-3 border border-foreground px-4 py-3 text-sm text-foreground">
+                <span aria-hidden="true" className="size-2.5 shrink-0 bg-foreground" />
                 {formError}
               </div>
             )}
@@ -737,5 +722,20 @@ export function AnalysisForm() {
         }}
       />
     </form>
+  );
+}
+
+/** "ШАГ 1/3 · ЧТО ЗА ВЕЩЬ" + the section counter + a 3-segment progress bar. */
+function StepHead({ step, title, n }: { step: number; title: string; n: number }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-4">
+        <span className="mono-label">
+          Шаг {step}/3 · {title}
+        </span>
+        <Counter n={n} total={SECTIONS} className="shrink-0" />
+      </div>
+      <StepProgress step={step} />
+    </div>
   );
 }

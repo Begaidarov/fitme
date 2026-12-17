@@ -37,19 +37,19 @@ export const ZONE_STATUS_LABEL: Record<ZoneStatus, string> = {
   unknown: "Нет данных",
 };
 
-/** Tailwind classes for status chips (tokens from docs/design/tokens.md). */
+/** Status chips, monochrome: fill = good, outline = tight / loose, grey = unknown. */
 export const ZONE_STATUS_CLASS: Record<ZoneStatus, string> = {
-  perfect: "bg-fit-perfect-bg text-fit-perfect-fg",
-  tight: "bg-fit-tight-bg text-fit-tight-fg",
-  loose: "bg-fit-loose-bg text-fit-loose-fg",
-  unknown: "bg-fit-unknown-bg text-fit-unknown-fg",
+  perfect: "border border-foreground bg-fit-perfect-bg text-fit-perfect-fg",
+  tight: "border border-foreground bg-fit-tight-bg text-fit-tight-fg",
+  loose: "border border-dashed border-foreground bg-fit-loose-bg text-fit-loose-fg",
+  unknown: "border border-transparent bg-fit-unknown-bg text-fit-unknown-fg",
 };
 
 export const VERDICT_CLASS: Record<Verdict, string> = {
-  fits: "bg-fit-perfect-bg text-fit-perfect-fg",
-  fits_with_caveats: "bg-[#FBEBD9] text-[#7A4205]",
-  not_recommended: "bg-fit-tight-bg text-fit-tight-fg",
-  insufficient_data: "bg-fit-unknown-bg text-fit-unknown-fg",
+  fits: "border border-foreground bg-fit-perfect-bg text-fit-perfect-fg",
+  fits_with_caveats: "border border-foreground bg-white text-foreground",
+  not_recommended: "border border-dashed border-foreground bg-white text-foreground",
+  insufficient_data: "border border-transparent bg-fit-unknown-bg text-fit-unknown-fg",
 };
 
 /** Marker position on the tight | perfect | loose scale, %. */

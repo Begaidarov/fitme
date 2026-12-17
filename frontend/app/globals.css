@@ -1,51 +1,58 @@
 @import "tailwindcss";
 
-/* Tokens: docs/design/tokens.md */
+/* Tokens: editorial monochrome (the pin.me style). Grey + black only. */
 :root {
-  --radius: 6px;
+  --radius: 0px;
+
+  --page-gradient: radial-gradient(1200px 700px at 70% 10%, #f2f2f2 0%, #e5e5e5 55%, #d6d6d6 100%);
+  --page: #d6d6d6;
 
   --background: #ffffff;
-  --foreground: #141414;
+  --foreground: #0b0b0f;
   --card: #ffffff;
-  --card-foreground: #141414;
+  --card-foreground: #0b0b0f;
   --popover: #ffffff;
-  --popover-foreground: #141414;
-  --primary: #c9430b;
+  --popover-foreground: #0b0b0f;
+  --primary: #0b0b0f;
   --primary-foreground: #ffffff;
-  --secondary: #141414;
+  --primary-hover: #2b2b30;
+  --secondary: #0b0b0f;
   --secondary-foreground: #ffffff;
-  --muted: #eeeeea;
-  --muted-foreground: #6b6b66;
-  --accent: #f7f7f4;
-  --accent-foreground: #141414;
-  --destructive: #9a3407;
-  --border: #ecece8;
-  --input: #d9d9d4;
-  --ring: #c9430b;
+  --muted: #eeeeee; /* under photos */
+  --muted-foreground: #595959; /* captions, mono labels */
+  --accent: #fafafa;
+  --accent-foreground: #0b0b0f;
+  --accent-text: #6b6b6b; /* step numbers, "selected" — on white only (contrast) */
+  --destructive: #0b0b0f;
+  --border: #bdbdbd; /* dividers */
+  --input: #d0d0d0; /* field and chip outlines */
+  --field: #fafafa;
+  --ring: #0b0b0f;
 
-  --surface: #f7f7f4;
-  --body-2: #3a3a36;
-  --ghost: #f4f4f1;
-  --primary-hover: #a83808;
-  --primary-on-dark: #f08a5d;
-  --band: #2e2f2a;
-  --band-line: #55564f;
-  --band-text: #c9c9c0;
-  --footer: #232420;
+  --surface: #fafafa;
+  --body-2: #3d3d3d;
+  --ghost: #f2f2f2;
 
-  --fit-perfect-bg: #e4efe6;
-  --fit-perfect-fg: #24552f;
-  --fit-tight-bg: #fbe3d7;
-  --fit-tight-fg: #9a3407;
-  --fit-loose-bg: #e1eaf6;
-  --fit-loose-fg: #234e8c;
-  --fit-unknown-bg: #eeeeea;
-  --fit-unknown-fg: #55554f;
+  /* Admin sidebar: dark, still monochrome. */
+  --band: #0b0b0f;
+  --band-line: #3d3d3d;
+  --band-text: #bdbdbd;
+  --primary-on-dark: #ffffff;
+
+  /* Fit statuses: no colour, fill / outline / grey. */
+  --fit-perfect-bg: #0b0b0f;
+  --fit-perfect-fg: #ffffff;
+  --fit-tight-bg: #ffffff;
+  --fit-tight-fg: #0b0b0f;
+  --fit-loose-bg: #ffffff;
+  --fit-loose-fg: #0b0b0f;
+  --fit-unknown-bg: #eeeeee;
+  --fit-unknown-fg: #3d3d3d;
 }
 
 @theme inline {
-  --font-sans: var(--font-jost), system-ui, sans-serif;
-  --font-mono: var(--font-jbmono), ui-monospace, monospace;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -56,24 +63,26 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
-  --color-primary-on-dark: var(--primary-on-dark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
   --color-body-2: var(--body-2);
   --color-ghost: var(--ghost);
+  --color-page: var(--page);
   --color-band: var(--band);
   --color-band-line: var(--band-line);
   --color-band-text: var(--band-text);
-  --color-footer: var(--footer);
+  --color-primary-on-dark: var(--primary-on-dark);
   --color-fit-perfect-bg: var(--fit-perfect-bg);
   --color-fit-perfect-fg: var(--fit-perfect-fg);
   --color-fit-tight-bg: var(--fit-tight-bg);
@@ -83,9 +92,15 @@
   --color-fit-unknown-bg: var(--fit-unknown-bg);
   --color-fit-unknown-fg: var(--fit-unknown-fg);
 
-  --radius-sm: 4px;
-  --radius-md: var(--radius);
-  --radius-lg: 12px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+
+  --tracking-body: -0.02em;
+  --tracking-head: -0.04em;
+  --tracking-display: -0.045em;
+  --tracking-mono: 0.03em;
 }
 
 @layer base {
@@ -96,17 +111,47 @@
     scroll-behavior: smooth;
   }
   body {
-    background: var(--background);
+    background: var(--page-gradient) no-repeat, var(--page);
+    background-size: 100% 100vh, auto;
     color: var(--foreground);
     font-family: var(--font-sans);
+    letter-spacing: var(--tracking-body);
     -webkit-font-smoothing: antialiased;
   }
   ::placeholder {
-    color: #8a8a85;
+    color: #767676;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+  dialog {
+    border-radius: 0;
+  }
+}
+
+@layer components {
+  /* Page grid: 1360 max, 40px sides (20px on mobile). */
+  .container-fit {
+    width: 100%;
+    max-width: 1360px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) {
+    .container-fit {
+      padding-inline: 40px;
+    }
+  }
+  /* Mono label: Geist Mono 500, uppercase, +0.03em. */
+  .mono-label {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 1.3;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-mono);
+    color: var(--muted-foreground);
   }
 }
 

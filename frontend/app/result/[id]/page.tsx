@@ -39,20 +39,20 @@ export default function ResultPage() {
                 type="button"
                 onClick={share.share}
                 aria-label="Поделиться"
-                className="flex h-11 cursor-pointer items-center gap-2 rounded-md border border-input bg-white px-3 text-sm font-semibold hover:bg-surface md:px-[18px]"
+                className="flex h-11 cursor-pointer items-center gap-2 rounded-full border border-foreground px-3.5 text-sm uppercase transition-colors duration-150 hover:bg-foreground hover:text-white md:px-5"
               >
-                <Share2 className="size-[18px]" aria-hidden="true" />
+                <Share2 className="size-4" strokeWidth={1.4} aria-hidden="true" />
                 <span className="hidden md:inline">Поделиться</span>
               </button>
               <Link
                 href="/"
-                className="hidden h-11 items-center rounded-md bg-secondary px-[18px] text-sm font-semibold text-white no-underline hover:bg-black md:inline-flex"
+                className="hidden h-11 items-center rounded-full bg-foreground px-5 text-sm uppercase text-white no-underline transition-colors duration-150 hover:bg-primary-hover md:inline-flex"
               >
                 Проверить другую вещь
               </Link>
             </div>
           ) : (
-            <span className="text-xs text-muted-foreground">
+            <span className="mono-label">
               {data ? `Анализ #${data.id.replace(/-/g, "").slice(0, 6).toUpperCase()}` : ""}
             </span>
           )
@@ -74,7 +74,7 @@ export default function ResultPage() {
       {share.toast && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md bg-secondary px-4 py-3 text-sm font-medium text-white shadow-lg"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 bg-foreground px-5 py-3 text-sm text-white"
         >
           {share.toast}
         </div>

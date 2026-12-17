@@ -1,15 +1,15 @@
-import { JetBrains_Mono, Jost } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 
-export const jost = Jost({
+export const geist = Geist({
   subsets: ["latin", "cyrillic"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-jost",
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-geist",
   display: "swap",
 });
 
-export const mono = JetBrains_Mono({
+export const geistMono = Geist_Mono({
   subsets: ["latin", "cyrillic"],
-  weight: ["400", "500"],
-  variable: "--font-jbmono",
+  weight: ["500"],
+  variable: "--font-geist-mono",
   display: "swap",
 });
