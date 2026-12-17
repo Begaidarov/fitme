@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from app.core.config import get_settings
 from app.schemas.product_import import ImportedProduct
-from app.services.product_import import engine
+from app.services.product_import import engine, remote
 from app.services.product_import.browser import make_browser
 from app.services.product_import.ocr import make_ocr_engine
 from app.services.product_page import MAX_PHOTOS, ProductPage, pick_photos
@@ -20,18 +20,34 @@ MAX_CHART_PHOTOS = 2
 _runtime: dict[str, Any] = {}
 
 
+def _queue() -> remote._Queue:
+    if "queue" not in _runtime:
+        _runtime["queue"] = remote.make_queue(get_settings().redis_url)
+    return _runtime["queue"]
+
+
 def browser() -> Any:
-    """One headless-browser renderer per process (None when off or not installed)."""
+    """One headless-browser renderer per process (None when off or not installed);
+    with IMPORT_WORKER_ENABLED the pages render in the import worker."""
     if "browser" not in _runtime:
         settings = get_settings()
-        _runtime["browser"] = make_browser(settings.import_browser_enabled, engine.USER_AGENT)
+        if settings.import_browser_enabled and settings.import_worker_enabled:
+            _runtime["browser"] = remote.RemoteRenderer(_queue())
+        else:
+            _runtime["browser"] = make_browser(settings.import_browser_enabled,
+                                               engine.USER_AGENT)
     return _runtime["browser"]
 
 
 def ocr_engine() -> Any:
-    """One OCR engine per process: models load on first use (None when off)."""
+    """One OCR engine per process: models load on first use (None when off);
+    with IMPORT_WORKER_ENABLED the photos are read in the import worker."""
     if "ocr" not in _runtime:
-        _runtime["ocr"] = make_ocr_engine(get_settings().import_ocr_enabled)
+        settings = get_settings()
+        if settings.import_ocr_enabled and settings.import_worker_enabled:
+            _runtime["ocr"] = remote.RemoteOcr(_queue())
+        else:
+            _runtime["ocr"] = make_ocr_engine(settings.import_ocr_enabled)
     return _runtime["ocr"]
 
 

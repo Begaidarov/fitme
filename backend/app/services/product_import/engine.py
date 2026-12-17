@@ -29,6 +29,7 @@ from app.services.product_import.adapters import (
     raise_if_blocked,
 )
 from app.services.product_import.measurements import rows_from_boxes, table_from_rows
+from app.services.product_import.remote import ImportWorkerError
 from app.services.product_web import MAX_HTML, UnsafeUrlError, check_public_url, get_public
 
 log = logging.getLogger(__name__)
@@ -263,14 +264,20 @@ async def _ocr_size_tables(ctx: FetchContext, out: ImportedProduct, engine: Any)
         if r is None or r.status_code != 200 or len(r.content) > MAX_IMAGE_BYTES:
             continue
         try:
-            boxes = await asyncio.to_thread(engine.recognize, r.content,
-                                            out.source.marketplace or "")
+            host = out.source.marketplace or ""
+            if hasattr(engine, "arecognize"):  # the separate import worker
+                boxes = await engine.arecognize(r.content, host)
+            else:
+                boxes = await asyncio.to_thread(engine.recognize, r.content, host)
         except Exception as exc:  # OCR is an extra: the card read so far stays
-            log.exception("size chart OCR failed")
-            _report(exc)
             failed = "Не удалось распознать фото таблицы размеров (OCR)."
             if failed not in out.warnings:
                 out.warnings.append(failed)
+            if isinstance(exc, ImportWorkerError):  # the import worker is down or busy:
+                log.warning("import worker did not answer")  # don't wait for every photo
+                break
+            log.exception("size chart OCR failed")
+            _report(exc)
             continue
         table = table_from_rows(rows_from_boxes(boxes), source="ocr")
         if table and all((t.headers, t.rows) != (table.headers, table.rows)

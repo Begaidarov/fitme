@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     import_host_limit_per_minute: int = 20  # per shop, all clients together
     import_browser_enabled: bool = False
     import_ocr_enabled: bool = False
+    # Run the browser and OCR in the separate import worker (SERVICE_ROLE=import-worker,
+    # arq queue "arq:import") instead of in this process: they need 1-2 GB of RAM.
+    import_worker_enabled: bool = False
 
     jwt_secret: SecretStr = SecretStr("dev-only-change-me")
     jwt_ttl_hours: int = 12
