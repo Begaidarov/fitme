@@ -7,6 +7,7 @@ Latin), the rest → "en". Text boxes are returned as they are recognised; turni
 them into a table is measurements.rows_from_boxes.
 """
 
+import gc
 import io
 import logging
 import threading
@@ -16,7 +17,8 @@ log = logging.getLogger(__name__)
 
 Box = tuple[str, float, float, float, float]
 MIN_SCORE = 0.5
-MAX_SIDE = 1280  # px: enough for a size chart, keeps inference memory low
+MAX_SIDE = 1280  # px: the photo as it is read (text crops come from it)
+DET_SIDE = 960  # px: the text detector input at most; the main memory cost of inference
 CPU_THREADS = 2
 REC_MODELS = {
     "ch": "PP-OCRv5_mobile_rec",  # Chinese + English
@@ -56,13 +58,21 @@ class PaddleTableOcr:
         if lang not in self._engines:
             from paddleocr import PaddleOCR
 
+            # One language in memory at a time: the import worker has ~1 GB.
+            self._engines.clear()
+            gc.collect()
+
             self._engines[lang] = PaddleOCR(
                 # Light mobile models: size charts are clean printed tables, and RAM is shared
                 # with the API and the worker. With model names given, `lang` is ignored by
                 # PaddleOCR, so the recogniser is picked per language here.
                 text_detection_model_name="PP-OCRv5_mobile_det",
                 text_recognition_model_name=REC_MODELS[lang],
-                text_det_limit_side_len=MAX_SIDE,
+                # "max": shrink big photos only. The default "min" scales small photos *up*
+                # (a 900x1200 chart became ~1280x1700) and ran a 1 GB worker out of memory.
+                text_det_limit_type="max",
+                text_det_limit_side_len=DET_SIDE,
+                text_recognition_batch_size=1,
                 cpu_threads=CPU_THREADS,
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,
