@@ -50,7 +50,7 @@ LOGIN_RE = re.compile(r"/(?:login|signin|sign-in|sign_in|passport|auth)(?:[./?#]
 
 
 def looks_blocked(status: int, body: str, final_url: str = "") -> bool:
-    if status in (401, 403, 429, 503):
+    if status in (401, 403, 429, 498, 503):  # 498: the Wildberries bot check
         return True
     return bool(BLOCK_MARKERS.search(final_url) or BLOCK_MARKERS.search(body[:200_000]))
 

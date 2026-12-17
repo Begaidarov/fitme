@@ -43,7 +43,12 @@ BODY_NUMBERS_RE = re.compile(r"рост\w*\s*\d{3}|\d{3}\s*см|вес\w*\s*\d{2
 FIT_TAGS = ("маломерит", "большемерит", "по размеру", "хорошо сидит", "плохо сидит")
 MATCH_RU = {"ok": "в размер", "smaller": "маломерит", "bigger": "большемерит"}
 
-WB_RE = re.compile(r"^https?://(?:www\.)?wildberries\.(?:ru|kz|by|am|kg|uz)/catalog/(\d{4,12})/")
+# wildberries.ru and its country domains, the new wb.ru, global. / m. hosts.
+WB_RE = re.compile(
+    r"^https?://(?:(?:www|global|m)\.)?(?:wildberries\.(?:ru|kz|by|am|kg|uz)|wb\.ru)"
+    r"/catalog/(\d{4,12})(?:[/?#]|$)",
+    re.I,
+)
 KASPI_RE = re.compile(r"^https?://(?:www\.)?kaspi\.kz/shop/p/([a-z0-9-]*-\d{5,12})/?(?:[?#]|$)")
 
 

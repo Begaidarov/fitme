@@ -304,3 +304,30 @@ async def test_page_data_goes_to_claude(client, maker, claude, storage, redis, m
     detail = (await client.get(f"/api/analyses/{r.json()['id']}")).json()
     assert detail["status"] == "done"
     assert detail["product"]["title"] == "Платье миди"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.wildberries.ru/catalog/3322748/detail.aspx",
+        "https://wb.ru/catalog/3322748/detail.aspx?size=1",
+        "https://www.wb.ru/catalog/3322748/detail.aspx",
+        "https://global.wildberries.ru/catalog/3322748/detail.aspx",
+        "https://m.wildberries.ru/catalog/3322748",
+        "https://wildberries.kz/catalog/3322748/feedbacks",
+    ],
+)
+def test_wildberries_link_formats(url: str) -> None:
+    m = pp.WB_RE.match(url)
+    assert m and m.group(1) == "3322748"
+
+
+def test_not_a_wildberries_card() -> None:
+    assert not pp.WB_RE.match("https://wb.ru.evil.test/catalog/3322748/")
+    assert not pp.WB_RE.match("https://www.wildberries.ru/catalog/zhenshchinam/odezhda")
+
+
+def test_wildberries_bot_check_is_blocked() -> None:
+    from app.services.product_import.policy import looks_blocked
+
+    assert looks_blocked(498, "")

@@ -155,6 +155,12 @@ const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
 // Product links (any shop); plain text and bare domains are not sent to /api/product-preview.
 const READABLE_LINK = /^https?:\/\/[^\s/]+\.[^\s/]+\/\S+/i;
 
+/** The link out of a shop app's "Share" text ("Платье … https://wb.ru/catalog/…"). */
+function extractLink(text: string): string | null {
+  const m = text.match(/https?:\/\/[^\s<>"'«»]+/i);
+  return m ? m[0].replace(/[.,;:!?)\]]+$/, "") : null;
+}
+
 const MEASURE_GRID: Record<number, string> = {
   2: "md:grid-cols-2",
   4: "md:grid-cols-4",
@@ -220,6 +226,12 @@ export function AnalysisForm() {
       clearErrors(m);
     }
   }, [measures, clearErrors, getValues, setValue]);
+
+  // A pasted "Share" text: keep only the link in the field.
+  useEffect(() => {
+    const link = extractLink(sourceUrl);
+    if (link && link !== sourceUrl.trim()) setValue("source_url", link, { shouldValidate: true });
+  }, [sourceUrl, setValue]);
 
   useEffect(() => {
     const url = sourceUrl.trim();
