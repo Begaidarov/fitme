@@ -1,11 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { ImagePlus, Loader2, Maximize2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { PhotoViewer, type ViewerPhoto } from "@/components/result/photo-viewer";
 import { FieldError, FieldHint } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import type { AnalysisPublic, TryOnSize } from "@/lib/types";
@@ -18,10 +19,12 @@ function TryOnResult({
   id,
   size,
   onRemove,
+  onOpen,
 }: {
   id: string;
   size: string;
   onRemove: () => void;
+  onOpen: () => void;
 }) {
   const { data, error } = useQuery({
     queryKey: ["try-on", id],
@@ -46,12 +49,22 @@ function TryOnResult({
       </button>
       <div className="flex aspect-[3/4] items-center justify-center overflow-hidden bg-muted">
         {data?.status === "done" && data.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- private, per-user picture from the API
-          <img
-            src={api.url(data.image_url)}
-            alt={`Вы в размере ${size} — изображение ИИ`}
-            className="size-full object-contain"
-          />
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Открыть примерку размера ${size} на весь экран`}
+            className="group relative size-full cursor-zoom-in"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user picture from the API */}
+            <img
+              src={api.url(data.image_url)}
+              alt={`Вы в размере ${size} — изображение ИИ`}
+              className="size-full object-contain"
+            />
+            <span className="absolute bottom-2 right-2 flex size-8 items-center justify-center bg-foreground/80 text-white opacity-100 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+              <Maximize2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+            </span>
+          </button>
         ) : failed ? (
           <p role="alert" className="px-6 text-center text-sm text-destructive">
             {data?.error ??
@@ -91,6 +104,29 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
   const [results, setResults] = useState<{ id: string; size: string }[]>(() =>
     (analysis.try_ons ?? []).map((t) => ({ id: t.id, size: t.size })),
   );
+  const [viewing, setViewing] = useState<string | null>(null);
+  // Same keys as TryOnResult: shares its cache and polling, no extra requests.
+  const tryOnQueries = useQueries({
+    queries: results.map((r) => ({
+      queryKey: ["try-on", r.id],
+      queryFn: () => api.getTryOn(r.id),
+    })),
+  });
+  const viewerPhotos: ViewerPhoto[] = results.flatMap((r, i) => {
+    const t = tryOnQueries[i]?.data;
+    return t?.status === "done" && t.image_url
+      ? [
+          {
+            id: r.id,
+            src: api.url(t.image_url),
+            alt: `Вы в размере ${r.size} — изображение ИИ`,
+            title: `Размер ${r.size}`,
+            caption: t.fit_summary,
+          },
+        ]
+      : [];
+  });
+  const viewIndex = viewerPhotos.findIndex((p) => p.id === viewing);
   const fileInput = useRef<HTMLInputElement>(null);
   const consentId = useId();
   // The photo from the form (consented there); a new upload here replaces it.
@@ -358,6 +394,7 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
                     onRemove={() =>
                       setResults((all) => all.filter((x) => x.id !== r.id))
                     }
+                    onOpen={() => setViewing(r.id)}
                   />
                 ))}
               </div>
@@ -374,6 +411,14 @@ export function TryOnSection({ analysis }: { analysis: AnalysisPublic }) {
           )}
         </div>
       </div>
+      {viewIndex >= 0 && (
+        <PhotoViewer
+          photos={viewerPhotos}
+          index={viewIndex}
+          onIndex={(i) => setViewing(viewerPhotos[i]?.id ?? null)}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </section>
   );
 }
