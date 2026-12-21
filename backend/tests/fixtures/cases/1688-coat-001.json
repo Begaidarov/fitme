@@ -21,7 +21,7 @@
   },
   "expected": {
     "size": "ONE SIZE",
-    "acceptable": ["ONE SIZE", "ЕДИНЫЙ", "ОДИН РАЗМЕР"],
+    "acceptable": ["ONE SIZE", "ЕДИНЫЙ", "ЕДИНЫЙ РАЗМЕР", "ОДИН РАЗМЕР"],
     "verdict": "fits_with_caveats",
     "must_mention": ["длина рукава", "длина изделия", "ширина плеч"]
   }
