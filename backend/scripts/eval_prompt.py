@@ -10,6 +10,7 @@ Needs ANTHROPIC_API_KEY and a seeded database.
 import argparse
 import asyncio
 import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,16 @@ from app.services.prompts import (  # noqa: E402
 )
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+
+
+def normalize_size(size: str) -> str:
+    """'M (46)' -> 'M', 'Один размер (единственный)' -> 'ОДИН РАЗМЕР'."""
+    size = re.sub(r"\([^)]*\)", " ", size)
+    return " ".join(size.replace("ё", "е").replace("Ё", "Е").upper().split())
+
+
+def size_matches(got: str, acceptable: list[str]) -> bool:
+    return normalize_size(got) in {normalize_size(s) for s in acceptable}
 
 
 def load_cases(only: str | None) -> list[dict]:
@@ -66,33 +77,51 @@ async def main(only: str | None) -> None:
     for case in cases:
         p, b = case["product"], case["buyer"]
         fake = SimpleNamespace(
-            product=SimpleNamespace(**{k: p.get(k) for k in
-                                       ("source_url", "size_text", "characteristics", "details")},
-                                    screen_ids=p.get("screens", [])),
-            buyer_input=SimpleNamespace(**{k: b.get(k) for k in
-                                           ("height_cm", "weight_kg", "chest", "waist", "hips",
-                                            "usual_size", "fit_preference", "description")},
-                                        photo_ids=b.get("photos", [])),
+            product=SimpleNamespace(
+                **{k: p.get(k) for k in ("source_url", "size_text", "characteristics", "details")},
+                screen_ids=p.get("screens", []),
+            ),
+            buyer_input=SimpleNamespace(
+                **{
+                    k: b.get(k)
+                    for k in (
+                        "height_cm",
+                        "weight_kg",
+                        "chest",
+                        "waist",
+                        "hips",
+                        "usual_size",
+                        "fit_preference",
+                        "description",
+                    )
+                },
+                photo_ids=b.get("photos", []),
+            ),
         )
         product_ctx, buyer_ctx = template_context(fake)
         text = render_user_template(prompt.user_template, product_ctx, buyer_ctx)
         images = images_for(p.get("screens", []), "Скрин товара")
         images += images_for(b.get("photos", []), "Фото покупателя")
         outcome = await call_claude(
-            claude, model=cfg.model, system=prompt.system_prompt,
+            claude,
+            model=cfg.model,
+            system=prompt.system_prompt,
             content=await build_content(images, text),
-            temperature=cfg.temperature, max_tokens=cfg.max_tokens,
+            temperature=cfg.temperature,
+            max_tokens=cfg.max_tokens,
         )
         expected = case.get("expected", {})
-        acceptable = {s.upper() for s in expected.get("acceptable", [expected.get("size", "")])}
+        acceptable = expected.get("acceptable", [expected.get("size", "")])
         got = (outcome.result.recommended_size or "—") if outcome.result else "ERROR"
-        ok = got.upper() in acceptable
+        ok = size_matches(got, acceptable)
         total += 1
         matched += ok
         verdict = outcome.result.verdict if outcome.result else outcome.error_code
-        print(f"{'✓' if ok else '✗'} {case['name']:<24} got {got:<10} "
-              f"expected {expected.get('size')!s:<10} {verdict:<20} "
-              f"{outcome.tokens_in}/{outcome.tokens_out} tok  {outcome.latency_ms} ms")
+        print(
+            f"{'✓' if ok else '✗'} {case['name']:<24} got {got:<10} "
+            f"expected {expected.get('size')!s:<10} {verdict:<20} "
+            f"{outcome.tokens_in}/{outcome.tokens_out} tok  {outcome.latency_ms} ms"
+        )
     if total:
         print(f"\nmatched {matched}/{total} = {matched / total:.0%}")
     await maker.kw["bind"].dispose()
