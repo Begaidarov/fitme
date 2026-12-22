@@ -28,6 +28,10 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
         {actions ?? (
           <>
             <nav aria-label="Основное меню" className="hidden items-center gap-10 md:flex">
+              {/* /look is the pin.me zone (proxied in middleware): a plain <a>, not <Link>. */}
+              <a href="/look" className={navLink}>
+                Найти образ
+              </a>
               <Link href="/#services" className={navLink}>
                 Сервисы
               </Link>

@@ -5,13 +5,11 @@ import { Bracket } from "@/components/ui/editorial";
 
 type Service = {
   key: string;
-  /** The product's own name, shown as a small mono label. */
-  brand: string;
   title: string;
   text: string;
   meta: string;
   href: string;
-  /** Another site: a plain <a>, not a client-side route. */
+  /** Another zone of looq.ink (its own Vercel project behind middleware): a plain <a>, not a client-side route. */
   external?: boolean;
 };
 
@@ -19,7 +17,6 @@ type Service = {
 const SERVICES: Service[] = [
   {
     key: "fitme",
-    brand: "FitMe",
     title: "Подобрать размер",
     text: "Ссылка на товар и ваши параметры — скажем, какой размер взять, как вещь сядет, и покажем её на вас.",
     meta: "10–30 секунд",
@@ -27,11 +24,10 @@ const SERVICES: Service[] = [
   },
   {
     key: "pinme",
-    brand: "pin.me",
     title: "Найти образ",
     text: "Ссылка или скрин образа — разберём его на вещи и найдём каждую в магазинах, со ссылками.",
     meta: "Ссылка или скрин",
-    href: "https://pinme-neon.vercel.app/",
+    href: "/look",
     external: true,
   },
 ];
@@ -44,7 +40,7 @@ function CardBody({ s, i }: { s: Service; i: number }) {
     <>
       <div className="flex items-start justify-between gap-4">
         <span className="font-mono text-[13px] font-medium text-muted-foreground group-hover:text-band-text">
-          {String(i + 1).padStart(2, "0")} · {s.brand}
+          {String(i + 1).padStart(2, "0")}
         </span>
         <span className="flex size-11 items-center justify-center rounded-full border border-foreground transition-colors duration-150 group-hover:border-white">
           <ArrowUpRight />
