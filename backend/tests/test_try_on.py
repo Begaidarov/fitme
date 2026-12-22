@@ -301,3 +301,31 @@ async def test_prompt_for_shoes_replaces_only_footwear(client, maker, storage, r
         option = find_option(FitResult.model_validate(a.result_json), "M")
         prompt = build_prompt(a, option)
     assert "Replace only the footwear." in prompt and "a pair of shoes" in prompt
+
+
+async def test_same_photo_and_size_reuses_the_picture(
+    client, maker, storage, redis, queue, enabled
+) -> None:
+    analysis_id = await done_analysis(client, maker, storage, redis)
+    url = f"/api/analyses/{analysis_id}/try-ons"
+    first = await client.post(
+        url, json={"size": "M", "photo_id": await upload(client, "buyer_photo"), "consent": True}
+    )
+    # The same picture uploaded again (new id, same bytes): no second job, no second charge.
+    again = await client.post(
+        url, json={"size": "M", "photo_id": await upload(client, "buyer_photo"), "consent": True}
+    )
+    assert again.status_code == 201 and again.json()["id"] == first.json()["id"]
+    other_size = await client.post(
+        url, json={"size": "S", "photo_id": await upload(client, "buyer_photo"), "consent": True}
+    )
+    assert other_size.json()["id"] != first.json()["id"]
+    assert len([j for j in queue.jobs if j[0] == "try_on"]) == 2
+
+    # Done: the browser keeps the picture until it is deleted, not just an hour.
+    await run_try_on(maker, uuid.UUID(first.json()["id"]), storage=storage, editor=FakeEditor())
+    data = (await client.get(f"/api/try-ons/{first.json()['id']}")).json()
+    img = await client.get(data["image_url"])
+    cache = img.headers["cache-control"]
+    assert "private" in cache and "immutable" in cache
+    assert int(cache.split("max-age=")[1].split(",")[0]) > 3600
