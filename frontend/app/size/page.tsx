@@ -10,17 +10,12 @@ export const metadata: Metadata = {
     "Вставьте ссылку на товар и укажите свои параметры — ИИ-стилист подскажет размер и как сядет вещь.",
 };
 
-export default async function SizePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ service?: string }>;
-}) {
-  const { service } = await searchParams;
+export default function SizePage() {
   return (
     <>
       <SiteHeader />
       <main className="overflow-hidden">
-        <Hero tryOn={service === "try-on"} />
+        <Hero />
         <HowItWorks />
         <AnalysisForm />
       </main>

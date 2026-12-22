@@ -6,9 +6,9 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "LOOQ — размер и примерка одежды с маркетплейсов",
+  title: "LOOQ — найти образ и подобрать размер",
   description:
-    "Подберите размер и примерьте вещь с Wildberries, Ozon и Kaspi до заказа — с ИИ-стилистом LOOQ.",
+    "Найдите вещи из образа в магазинах и подберите размер с Wildberries, Ozon и Kaspi до заказа.",
 };
 
 export const viewport: Viewport = {
