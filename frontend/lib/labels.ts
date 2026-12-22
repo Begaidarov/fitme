@@ -75,6 +75,7 @@ export const FIT_PREFERENCE_LABEL: Record<FitPreference, string> = Object.fromEn
   FIT_PREFERENCES.map((f) => [f.value, f.label]),
 ) as Record<FitPreference, string>;
 
+/** Kind of item as the analysis read it (shown in the admin history; the form no longer asks). */
 export const GARMENT_TYPES: { value: GarmentType; label: string; hint: string }[] = [
   { value: "top", label: "Верх", hint: "футболка, рубашка, свитер, куртка" },
   { value: "bottom", label: "Низ", hint: "брюки, джинсы, юбка, шорты" },
@@ -99,35 +100,20 @@ export const MEASURE_LABEL: Record<Measure, string> = {
   foot_width: "Ширина стопы",
 };
 
-export const ALL_MEASURES: Measure[] = [
-  "chest", "waist", "hips", "shoulders", "sleeve_length", "inseam", "thigh", "neck",
-  "foot_length", "foot_width",
-];
-
 /** Measurements in centimetres with one decimal (half a centimetre is a shoe size). */
 export const DECIMAL_MEASURES: ReadonlySet<Measure> = new Set(["foot_length", "foot_width"]);
 
-/** Buyer measurements that matter for each garment type; the basic five when it is unknown. */
-export const MEASURES_BY_TYPE: Record<GarmentType | "", Measure[]> = {
-  top: ["chest", "waist", "shoulders", "sleeve_length", "neck"],
-  bottom: ["waist", "hips", "inseam", "thigh"],
-  full: ["chest", "waist", "hips", "shoulders", "sleeve_length"],
-  shoes: ["foot_length", "foot_width"],
-  "": ["chest", "waist", "hips", "shoulders", "sleeve_length"],
-};
+/** One form for any item: all clothing measurements; neck (shirt collars) for men only. */
+const CLOTHES: Measure[] = [
+  "chest", "waist", "hips", "shoulders", "sleeve_length", "inseam", "thigh", "neck",
+];
+const CLOTHES_NO_NECK = CLOTHES.filter((m) => m !== "neck");
 
-const cache = new Map<string, Measure[]>();
-
-/** Measurements to ask for; neck (shirt collars) only for men. Stable array per input. */
-export function measuresFor(type: GarmentType | "", gender: Gender | ""): Measure[] {
-  const key = `${type}|${gender}`;
-  let list = cache.get(key);
-  if (!list) {
-    list = MEASURES_BY_TYPE[type].filter((m) => m !== "neck" || gender === "male");
-    cache.set(key, list);
-  }
-  return list;
+export function clothesMeasuresFor(gender: Gender | ""): Measure[] {
+  return gender === "male" ? CLOTHES : CLOTHES_NO_NECK;
 }
+
+export const SHOE_MEASURES: Measure[] = ["foot_length", "foot_width"];
 
 export const GENDERS: { value: Gender; label: string }[] = [
   { value: "female", label: "Женский" },

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint && tsc --noEmit",
-    "gen:api": "openapi-typescript ${NEXT_PUBLIC_API_URL:-http://localhost:8000}/openapi.json -o lib/api-schema.d.ts"
+    "gen:api": "openapi-typescript ${NEXT_PUBLIC_API_URL:-http://localhost:8000}/openapi.json -o lib/api-schema.d.ts",
+    "test": "node --test lib/"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",

@@ -137,7 +137,7 @@ export const BodyTypePicker = forwardRef<HTMLDialogElement, Props>(function Body
           onClick={() => pick("")}
           className="mx-auto inline-flex min-h-11 cursor-pointer items-center text-[15px] transition-opacity duration-150 hover:opacity-60"
         >
-          <Bracket>Не уверен(а)</Bracket>
+          <Bracket>Определить по меркам</Bracket>
         </button>
       </div>
     </dialog>
