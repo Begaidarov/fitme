@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 
-export const metadata: Metadata = { title: "Политика конфиденциальности — FitMe" };
+export const metadata: Metadata = { title: "Политика конфиденциальности — LOOQ" };
 
 // Draft text. Have it reviewed by a lawyer and fill in [ПОЛЯ] before launch.
 export default function PrivacyPage() {

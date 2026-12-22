@@ -13,7 +13,7 @@ export function useShare() {
 
   const share = useCallback(async () => {
     const url = window.location.href;
-    const data = { title: "FitMe — мой размер", text: "Посмотри, какой размер мне подобрали", url };
+    const data = { title: "LOOQ — мой размер", text: "Посмотри, какой размер мне подобрали", url };
     if (navigator.share) {
       try {
         await navigator.share(data);

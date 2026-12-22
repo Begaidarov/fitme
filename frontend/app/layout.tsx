@@ -6,9 +6,9 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "FitMe — подойдёт ли размер с маркетплейса",
+  title: "LOOQ — размер и примерка одежды с маркетплейсов",
   description:
-    "Загрузите скрин размерной сетки и укажите свои параметры — ИИ-стилист подскажет размер и как сядет вещь.",
+    "Подберите размер и примерьте вещь с Wildberries, Ozon и Kaspi до заказа — с ИИ-стилистом LOOQ.",
 };
 
 export const viewport: Viewport = {

@@ -34,7 +34,7 @@ function LoginForm() {
     <form onSubmit={onSubmit} className="flex w-full max-w-[400px] flex-col gap-[22px]">
       <div className="flex flex-col gap-2">
         <h1 className="text-[32px] font-extrabold uppercase tracking-tight">Вход</h1>
-        <p className="text-[15px] text-muted-foreground">Только для администраторов FitMe.</p>
+        <p className="text-[15px] text-muted-foreground">Только для администраторов LOOQ.</p>
       </div>
       <div>
         <Label htmlFor="email">Email</Label>
