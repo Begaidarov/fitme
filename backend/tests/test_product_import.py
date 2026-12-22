@@ -482,3 +482,16 @@ async def test_import_endpoint_rate_limit(public, client, settings, monkeypatch)
     await client.post("/api/v1/products/import", json={"url": "https://shop.test/x"})
     r = await client.post("/api/v1/products/import", json={"url": "https://shop.test/y"})
     assert r.status_code == 429
+
+
+def test_tracking_labels_do_not_split_the_cache() -> None:
+    plain = engine.normalize_url("https://www.wildberries.ru/catalog/123/detail.aspx?size=456")
+    tagged = engine.normalize_url(
+        "https://WWW.wildberries.ru/catalog/123/detail.aspx?utm_source=tg&size=456"
+        "&targetUrl=GP&gclid=x#reviews"
+    )
+    assert plain == tagged == "https://www.wildberries.ru/catalog/123/detail.aspx?size=456"
+    assert engine.cache_key(plain, False) == engine.cache_key(tagged, False)
+    assert engine.normalize_url("https://kaspi.kz/shop/p/x-1/?c=750000000") == (
+        "https://kaspi.kz/shop/p/x-1/?c=750000000"  # the city changes the price: kept
+    )

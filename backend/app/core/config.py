@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # Product import (POST /api/v1/products/import). Browser and OCR are optional
     # extras: they need `playwright` / `paddleocr` installed and are off by default.
     import_timeout_seconds: float = 12.0
-    import_cache_ttl_seconds: int = 6 * 3600
+    import_cache_ttl_seconds: int = 24 * 3600  # size charts rarely change
     import_negative_cache_ttl_seconds: int = 1800
     import_limit_per_hour: int = 30  # per client IP
     import_host_limit_per_minute: int = 20  # per shop, all clients together

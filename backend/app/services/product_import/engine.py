@@ -11,7 +11,7 @@ import logging
 import time
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 from fastapi import HTTPException
@@ -70,7 +70,22 @@ def normalize_url(raw: str) -> str | None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname or " " in url:
         return None
-    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path or "/", parts.query, ""))
+    query = urlencode(
+        [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+         if not _is_tracking(k)],
+        doseq=True,
+    )
+    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path or "/", query, ""))
+
+
+# Share and ad labels: the same item with or without them is one link (and one cache entry).
+TRACKING_PARAMS = {"gclid", "yclid", "fbclid", "srsltid", "_openstat", "targeturl", "from",
+                   "ysclid", "mc_cid", "mc_eid", "spm", "share_from", "shareid"}
+
+
+def _is_tracking(key: str) -> bool:
+    k = key.lower()
+    return k.startswith("utm_") or k in TRACKING_PARAMS
 
 
 def cache_key(url: str, ocr: bool) -> str:
