@@ -316,7 +316,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
               </ul>
               {insufficient && (
                 <Button asChild variant="outline" className="mt-2 self-start">
-                  <Link href="/#product" className="no-underline">
+                  <Link href="/size#product" className="no-underline">
                     Дополнить данные
                   </Link>
                 </Button>
@@ -332,7 +332,7 @@ export function ResultView({ analysis, onShare }: { analysis: AnalysisPublic; on
 
       <div className="flex flex-col gap-3 md:hidden">
         <Button asChild size="lg">
-          <Link href="/" className="no-underline">
+          <Link href="/size" className="no-underline">
             Проверить другую вещь
             <ArrowUpRight />
           </Link>

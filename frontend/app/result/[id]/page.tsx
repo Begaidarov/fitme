@@ -45,7 +45,7 @@ export default function ResultPage() {
                 <span className="hidden md:inline">Поделиться</span>
               </button>
               <Link
-                href="/"
+                href="/size"
                 className="hidden h-11 items-center rounded-full bg-foreground px-5 text-sm uppercase text-white no-underline transition-colors duration-150 hover:bg-primary-hover md:inline-flex"
               >
                 Проверить другую вещь

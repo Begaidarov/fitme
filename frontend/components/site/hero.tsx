@@ -33,7 +33,7 @@ function Tag({ children, className }: { children: string; className: string }) {
   );
 }
 
-export function Hero({ imageSrc }: { imageSrc?: string }) {
+export function Hero({ imageSrc, tryOn = false }: { imageSrc?: string; tryOn?: boolean }) {
   return (
     <section id="top" className="container-fit pt-2 md:pt-6">
       <div className="grid bg-white md:grid-cols-2">
@@ -57,6 +57,12 @@ export function Hero({ imageSrc }: { imageSrc?: string }) {
             Вставьте ссылку на товар и укажите свои параметры. ИИ-стилист подскажет, какой
             размер взять, и честно скажет, как сядет вещь.
           </p>
+          {tryOn && (
+            <p className="max-w-[460px] border-l-2 border-foreground pl-4 text-[15px] leading-[1.5] text-foreground">
+              Для примерки добавьте своё фото в шаге «Ваши параметры» — когда размер будет готов, покажем
+              вещь на вас.
+            </p>
+          )}
           <div className="mt-auto flex flex-col gap-3">
             <a
               href="#product"

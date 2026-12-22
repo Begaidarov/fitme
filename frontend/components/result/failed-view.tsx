@@ -24,12 +24,12 @@ export function FailedView({ message, onRetry }: { message?: string; onRetry?: (
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Button size="lg" onClick={onRetry ?? (() => router.push("/#product"))}>
+          <Button size="lg" onClick={onRetry ?? (() => router.push("/size#product"))}>
             <RotateCcw className="size-4" strokeWidth={1.4} aria-hidden="true" />
             Попробовать снова
           </Button>
           <Button size="lg" variant="outline" asChild>
-            <Link href="/#product" className="no-underline">
+            <Link href="/size#product" className="no-underline">
               Изменить данные
             </Link>
           </Button>
@@ -48,7 +48,7 @@ export function NotFoundView() {
         </h1>
         <p className="text-base text-body-2">Возможно, ссылка устарела или в ней опечатка.</p>
         <Button size="lg" asChild className="self-start">
-          <Link href="/" className="no-underline">
+          <Link href="/size" className="no-underline">
             Проверить вещь
           </Link>
         </Button>

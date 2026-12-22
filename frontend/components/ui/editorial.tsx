@@ -12,11 +12,21 @@ export function Plane({
 }
 
 /** "FIT 02/04" — the section counter. */
-export function Counter({ n, total, className }: { n: number; total: number; className?: string }) {
+export function Counter({
+  n,
+  total,
+  prefix = "FIT",
+  className,
+}: {
+  n: number;
+  total: number;
+  prefix?: string;
+  className?: string;
+}) {
   const pad = (v: number) => String(v).padStart(2, "0");
   return (
     <span className={cn("mono-label", className)} aria-hidden="true">
-      FIT {pad(n)}/{pad(total)}
+      {prefix} {pad(n)}/{pad(total)}
     </span>
   );
 }
@@ -27,12 +37,14 @@ export function SectionHeader({
   id,
   n,
   total,
+  prefix,
   className,
 }: {
   title: React.ReactNode;
   id?: string;
   n: number;
   total: number;
+  prefix?: string;
   className?: string;
 }) {
   return (
@@ -43,7 +55,7 @@ export function SectionHeader({
       >
         {title}
       </h2>
-      <Counter n={n} total={total} className="shrink-0 pb-1" />
+      <Counter n={n} total={total} prefix={prefix} className="shrink-0 pb-1" />
     </div>
   );
 }
