@@ -268,6 +268,38 @@ async def test_login_redirect_is_unsupported(public, settings, redis) -> None:
     assert result.status == "unsupported" and "входа" in result.message
 
 
+async def test_redirect_loop_is_blocked_not_invalid(public, settings, redis) -> None:
+    """AliExpress sends visitors without cookies in circles: the link itself is fine."""
+    url = "https://www.aliexpress.com/item/1005012952940932.html"
+    client = mock_client({url: httpx.Response(302, headers={"location": url})})
+    result = await run(url, settings, redis, client)
+    assert result.status == "blocked"
+    assert "непубличный" not in result.message and "AliExpress Open Platform" in result.message
+
+
+@pytest.mark.parametrize("home", ["/authentication/home", "/", "/us/en/"])
+async def test_redirect_to_shop_home_is_not_a_product(public, settings, redis, home) -> None:
+    """POIZON answers a closed product with its home page: its title and logo are no item."""
+    page = html('<meta property="og:title" content="POIZON APP - Online Shopping">'
+                '<meta property="og:image" content="https://cdn.test/logo.png">')
+    client = mock_client({
+        "https://shop.test/product/vans-1": httpx.Response(302, headers={"location": home}),
+        f"https://shop.test{home}": page,
+    })
+    result = await run("https://shop.test/product/vans-1", settings, redis, client)
+    assert result.status == "unsupported" and "главную" in result.message
+    assert result.product.title is None and result.images == []
+
+
+async def test_redirect_to_another_product_url_is_read(public, settings, redis) -> None:
+    client = mock_client({
+        "https://shop.test/p/old": httpx.Response(302, headers={"location": "/us/en/p/new"}),
+        "https://shop.test/us/en/p/new": html(PAGE),
+    })
+    result = await run("https://shop.test/p/old", settings, redis, client)
+    assert result.status == "ok"
+
+
 @pytest.mark.parametrize(
     "url", ["http://127.0.0.1/admin", "http://169.254.169.254/latest/", "ftp://x.test/", "a b"]
 )

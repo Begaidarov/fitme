@@ -100,7 +100,7 @@ class Source(BaseModel):
     final_url: str | None = None
     marketplace: str | None = None
     adapter: str | None = None
-    methods: list[str] = Field(default_factory=list)  # api, jsonld, opengraph, html, browser, ocr
+    methods: list[str] = Field(default_factory=list)  # api, jsonld, …, ocr, firecrawl, apify
     fetched_at: datetime | None = None
     cached: bool = False
 

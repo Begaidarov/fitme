@@ -22,7 +22,12 @@ from app.schemas.product_import import (
 from app.services import product_page as pp
 from app.services.product_import import html_extract
 from app.services.product_import import measurements as ms
-from app.services.product_import.policy import BLOCK_MARKERS, looks_blocked, looks_like_login
+from app.services.product_import.policy import (
+    BLOCK_MARKERS,
+    looks_blocked,
+    looks_like_home,
+    looks_like_login,
+)
 from app.services.product_web import MAX_HTML, get_public
 
 
@@ -217,7 +222,11 @@ class GenericWebAdapter:
         return True
 
     async def fetch(self, ctx: FetchContext, url: str, out: ImportedProduct) -> None:
-        r = await get_public(ctx.client, url)
+        try:
+            r = await get_public(ctx.client, url)
+        except httpx.TooManyRedirects as exc:
+            raise ImportFailure("blocked", "Магазин перенаправляет запрос по кругу и не "
+                                "отдаёт карточку") from exc
         if r is None:
             raise ImportFailure("invalid_url", "Ссылка ведёт на непубличный адрес")
         check_response(r)
@@ -236,6 +245,9 @@ def check_page(
     if looks_like_login(requested, final_url):
         raise ImportFailure("unsupported", "Магазин показывает карточку только после входа в "
                             "аккаунт. Пришлите скриншоты карточки и таблицы размеров.")
+    if looks_like_home(requested, final_url):
+        raise ImportFailure("unsupported", "Магазин вместо карточки открыл свою главную страницу. "
+                            "Пришлите скриншоты карточки и таблицы размеров.")
     html_extract.extract(html, final_url, out)
     resp = httpx.Response(status, text=body, request=httpx.Request("GET", final_url))
     if not out.has_product_data:

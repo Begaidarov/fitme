@@ -18,6 +18,7 @@ from app.schemas.product_import import (
     Variant,
 )
 from app.services.product_import import measurements as ms
+from app.services.product_import import shop_markup
 from app.services.product_page import _clip, classify_garment
 from app.services.product_web import TABLE_ROW_RE, _as_text, _json_ld, _meta, page_text_lines
 
@@ -60,8 +61,15 @@ def _offer(offers: Any) -> dict[str, Any]:
 
 def _price(offer: dict[str, Any]) -> Price | None:
     raw = offer.get("price", offer.get("lowPrice"))
-    if raw is None and isinstance(offer.get("priceSpecification"), dict):
-        raw = offer["priceSpecification"].get("price")
+    if raw is None:
+        specs = offer.get("priceSpecification")
+        specs = [s for s in (specs if isinstance(specs, list) else [specs]) if isinstance(s, dict)]
+        # ListPrice / StrikethroughPrice is the price before the discount.
+        spec = next((s for s in specs if not re.search(
+            "ListPrice|Strikethrough", str(s.get("priceType")))), None)
+        if spec:
+            raw = spec.get("price")
+            offer = {"priceCurrency": spec.get("priceCurrency", offer.get("priceCurrency"))}
     try:
         amount = float(str(raw).replace(",", ".").replace(" ", ""))
     except (TypeError, ValueError):
@@ -86,6 +94,10 @@ def _sku(node: dict[str, Any]) -> str | None:
         if (v := node.get(key)) and isinstance(v, str | int):
             return str(v)
     return None
+
+
+def _size_labels(value: Any) -> list[str]:
+    return [t for v in (value if isinstance(value, list) else [value]) if (t := _as_text(v))]
 
 
 def from_json_ld(page_html: str, url: str, out: ImportedProduct) -> bool:
@@ -123,15 +135,19 @@ def from_json_ld(page_html: str, url: str, out: ImportedProduct) -> bool:
     for v in variants[:MAX_VARIANTS]:
         voffer = _offer(v.get("offers"))
         images = _image_urls(v.get("image"), url)
+        labels = _size_labels(v.get("size"))
         variant = Variant(
             sku=_sku(v),
             color=_as_text(v.get("color")),
-            size=_as_text(v.get("size")),
+            size=labels[0] if labels else None,
             price=_price(voffer),
-            availability=availability(voffer.get("availability")),
+            # One stock state for a whole list of sizes says nothing about each of them.
+            availability=availability(voffer.get("availability")) if len(labels) < 2
+            else "unknown",
             image=images[0] if images else None,
         )
         out.variants.append(variant)
+        out.variants.extend(variant.model_copy(update={"size": s}) for s in labels[1:])
         if variant.color and variant.color not in info.colors:
             info.colors.append(variant.color)
         if variant.image:
@@ -145,6 +161,8 @@ def from_json_ld(page_html: str, url: str, out: ImportedProduct) -> bool:
         elif states == {"out_of_stock"}:
             out.availability = "out_of_stock"
     sizes: dict[str, set[str]] = {}
+    for label in _size_labels(p.get("size")) if not variants else []:
+        sizes.setdefault(label, set()).add("unknown")
     for v in out.variants:
         if v.size:
             sizes.setdefault(v.size, set()).add(v.availability)
@@ -253,6 +271,7 @@ def extract(page_html: str, url: str, out: ImportedProduct) -> None:
         if out.product.title:
             methods.append("html")
 
+    shop_markup.apply(page_html, url, out)
     tables = html_tables(page_html)
     text = visible_text(page_html)
     fit = ms.extract_fit(text)
