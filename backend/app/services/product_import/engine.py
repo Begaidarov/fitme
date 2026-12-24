@@ -20,7 +20,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.schemas.product_import import ImportedProduct, Source
 from app.services import rate_limit
-from app.services.product_import import html_extract, policy
+from app.services.product_import import fallback, html_extract, policy
 from app.services.product_import.adapters import (
     FetchContext,
     ImportFailure,
@@ -196,6 +196,29 @@ async def _read_page(
                              settings.import_host_limit_per_minute, 60)
     if adapter.respects_robots and not await policy.robots_allows(ctx.client, url, ctx.redis):
         raise ImportFailure("unsupported", MESSAGES["unsupported_robots"])
+    refused: Exception | None = None
+    try:
+        await _read_free(ctx, adapter, url, out)
+    except ImportFailure as fail:
+        if fail.status not in ("blocked", "unsupported", "error"):
+            raise
+        refused = fail
+    except httpx.HTTPError as exc:
+        refused = exc
+    if refused is None and out.has_size_data:
+        return
+    paid = await fallback.read(ctx.client, url, settings, ctx.redis)
+    if paid is not None and (refused is not None or paid.has_size_data):
+        for name in ImportedProduct.model_fields:
+            if name not in ("status", "message", "source", "rights"):
+                setattr(out, name, getattr(paid, name))
+        out.source.methods = paid.source.methods
+        out.source.final_url = paid.source.final_url
+    elif refused is not None:
+        raise refused
+
+
+async def _read_free(ctx: FetchContext, adapter: Any, url: str, out: ImportedProduct) -> None:
     await adapter.fetch(ctx, url, out)
     if not out.has_product_data and ctx.browser is not None:
         await _render_in_browser(ctx, url, out)

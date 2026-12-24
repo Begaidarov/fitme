@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     # Run the browser and OCR in the separate import worker (SERVICE_ROLE=import-worker,
     # arq queue "arq:import") instead of in this process: they need 1-2 GB of RAM.
     import_worker_enabled: bool = False
+    # Paid readers for shops that refuse our own request (product_import/fallback.py).
+    # No key = off. The limit counts paid requests of all visitors together.
+    firecrawl_api_key: SecretStr = SecretStr("")
+    apify_api_token: SecretStr = SecretStr("")
+    import_paid_limit_per_day: int = 200
 
     jwt_secret: SecretStr = SecretStr("dev-only-change-me")
     jwt_ttl_hours: int = 12
