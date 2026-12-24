@@ -8,7 +8,7 @@ import { Providers } from "./providers";
 export const metadata: Metadata = {
   title: "LOOQ — найти образ и подобрать размер",
   description:
-    "Найдите вещи из образа в магазинах и подберите размер с Wildberries, Ozon и Kaspi до заказа.",
+    "Найдите вещи из образа в магазинах и подберите размер с Wildberries и Kaspi до заказа.",
 };
 
 export const viewport: Viewport = {

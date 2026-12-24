@@ -49,6 +49,10 @@ def official_route(host: str) -> str | None:
 LOGIN_RE = re.compile(r"/(?:login|signin|sign-in|sign_in|passport|auth)(?:[./?#]|$)", re.I)
 
 
+# "/", "/us/en/", "/authentication/home": a shop's start page, not a product.
+HOME_RE = re.compile(r"^(?:/[a-z]{2}(?:[-_][a-z]{2})?){0,2}/?$|/home/?$", re.I)
+
+
 def looks_blocked(status: int, body: str, final_url: str = "") -> bool:
     if status in (401, 403, 429, 498, 503):  # 498: the Wildberries bot check
         return True
@@ -58,6 +62,13 @@ def looks_blocked(status: int, body: str, final_url: str = "") -> bool:
 def looks_like_login(requested_url: str, final_url: str) -> bool:
     """The shop sent us to a sign-in page instead of the product."""
     return final_url != requested_url and bool(LOGIN_RE.search(urlsplit(final_url).path))
+
+
+def looks_like_home(requested_url: str, final_url: str) -> bool:
+    """The shop sent us to its start page instead of the product."""
+    return bool(HOME_RE.search(urlsplit(final_url).path)) and not HOME_RE.search(
+        urlsplit(requested_url).path
+    )
 
 
 async def robots_allows(client: httpx.AsyncClient, url: str, redis: Redis | None) -> bool:

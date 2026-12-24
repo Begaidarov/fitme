@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "@/components/ui/button";
 import { Bracket, Counter, FrameCorners, SectionHeader } from "@/components/ui/editorial";
 
-const MARKETPLACES = ["Wildberries", "Ozon", "Kaspi"];
+const MARKETPLACES = ["Wildberries", "Kaspi"];
 export const SECTIONS = 4; // hero, how it works, form step 1, form step 2
 
 export function TeeIllustration({ className }: { className?: string }) {

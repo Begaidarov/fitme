@@ -3,7 +3,7 @@ import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { ArrowUpRight } from "@/components/ui/button";
 import { Bracket, Counter, SectionHeader } from "@/components/ui/editorial";
 
-const MARKETPLACES = ["Wildberries", "Ozon", "Kaspi"];
+const MARKETPLACES = ["Wildberries", "Kaspi"];
 
 const STEPS = [
   ["Выберите сервис", "Найти вещи из понравившегося образа или подобрать размер для вещи, которую уже нашли."],

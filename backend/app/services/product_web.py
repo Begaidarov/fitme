@@ -63,7 +63,10 @@ async def check_public_url(url: str) -> None:
 
 
 async def get_public(client: httpx.AsyncClient, url: str) -> httpx.Response | None:
-    """GET that follows redirects itself, checking every hop. None on any refusal."""
+    """GET that follows redirects itself, checking every hop. None for a non-public address.
+
+    Raises httpx.TooManyRedirects (an httpx.HTTPError) when the site keeps redirecting.
+    """
     for _ in range(MAX_REDIRECTS + 1):
         try:
             await check_public_url(url)
@@ -75,7 +78,7 @@ async def get_public(client: httpx.AsyncClient, url: str) -> httpx.Response | No
             url = urljoin(url, r.headers["location"])
             continue
         return r
-    return None
+    raise httpx.TooManyRedirects("too many redirects", request=r.request)
 
 
 def _json_ld(page_html: str) -> list[dict[str, Any]]:
